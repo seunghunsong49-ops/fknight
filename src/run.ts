@@ -7,6 +7,8 @@ export interface Sword {
 }
 
 export interface RunState {
+  hp: number;
+  maxHp: number;
   gold: number;
   sword: Sword;
   items: string[];
@@ -30,7 +32,7 @@ const SWORDS: Sword[] = [
 
 const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
 
-export const newRun = (): RunState => ({ gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
+export const newRun = (): RunState => ({ hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -65,4 +67,10 @@ export function claimReward(registry: Phaser.Data.DataManager, kind: RoomKind, l
 
   registry.set('run', run);
   return message;
+}
+
+/** 런 상태 일부를 바꿔서 저장한다(UI가 바로 갱신됨). */
+export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunState) => Partial<RunState>) {
+  const run = getRun(registry);
+  registry.set('run', { ...run, ...change(run) });
 }

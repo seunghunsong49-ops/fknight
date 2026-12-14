@@ -10,13 +10,16 @@ export class UIScene extends Phaser.Scene {
 
   create() {
     this.add.text(16, 12, 'fknight', { fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setShadow(2, 2, '#1d3f75', 0);
-    this.add.text(16, 40, 'A / D 이동   W 점프   돌문으로 들어가기', { fontSize: '15px', color: '#ffffff' }).setShadow(1, 1, '#1d3f75', 0);
+    this.add.text(16, 40, 'A / D 이동   W 점프   J 또는 클릭 공격', { fontSize: '15px', color: '#ffffff' }).setShadow(1, 1, '#1d3f75', 0);
     const style = { fontSize: '15px', color: '#ffe680' };
     const where = this.add.text(16, 62, '', style).setShadow(1, 1, '#1d3f75', 0);
-    const status = this.add.text(16, 84, '', { ...style, color: '#ffffff', wordWrap: { width: 520 } }).setShadow(1, 1, '#1d3f75', 0);
+    const hearts: Phaser.GameObjects.Image[] = [];
+    const status = this.add.text(16, 120, '', { ...style, color: '#ffffff', wordWrap: { width: 520 } }).setShadow(1, 1, '#1d3f75', 0);
     const refresh = () => {
       where.setText(this.registry.get('where') ?? '');
       const run = getRun(this.registry);
+      while (hearts.length < run.maxHp) hearts.push(this.add.image(16 + hearts.length * 34, 98, 'heart').setOrigin(0, 0.5).setScale(4));
+      hearts.forEach((h, i) => h.setTexture(i < run.hp ? 'heart' : 'heart-empty').setVisible(i < run.maxHp));
       const items = run.items.length ? run.items.join(', ') : '없음';
       status.setText(`골드 ${run.gold}   검: ${run.sword.name} (공격력 ${run.sword.atk})\n전리품: ${items}`);
     };
@@ -37,11 +40,13 @@ export class UIScene extends Phaser.Scene {
     const left = makeButton('◀', 'left');
     const right = makeButton('▶', 'right');
     const jump = makeButton('점프', 'jump');
+    const attack = makeButton('공격', 'attack');
     const place = () => {
       const { width, height } = this.scale;
       left.setPosition(16, height - 80);
       right.setPosition(100, height - 80);
       jump.setPosition(width - 120, height - 80);
+      attack.setPosition(width - 240, height - 80);
     };
     place();
     this.scale.on('resize', place);

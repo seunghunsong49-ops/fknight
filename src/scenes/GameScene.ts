@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from '../player';
-import { ROOM_NAMES, RoomKind } from '../run';
+import { RoomKind, getRun, newRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
@@ -19,8 +19,9 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(data: { level?: number }) {
+  init(data: { level?: number; fresh?: boolean }) {
     this.level = data.level ?? 1;
+    if (data.fresh) this.registry.set('run', newRun());
     this.clearing = false;
   }
 
@@ -53,17 +54,14 @@ export class GameScene extends Phaser.Scene {
     this.registry.set('where', `스테이지 ${this.level}`);
   }
 
-  /** 스테이지 끝에 전리품, 검, 골드 방으로 가는 돌문 3개와 표지판을 세운다. */
+  /** 스테이지 끝에 돌문 3개를 세우고, 문 꼭대기 돌에 보상 그림을 박아 넣는다. */
   private placeRoomDoors(knight: Phaser.GameObjects.GameObject) {
     this.stage.exits.forEach((exit, i) => {
       const kind = ROOM_ORDER[i];
       const door = this.add.image(exit.x, exit.y, 'door').setOrigin(0.5, 1).setScale(6);
       const top = door.y - door.displayHeight;
-
-      // 문 위 표지판: 나무 판 + 보상 그림 + 이름
-      this.add.rectangle(exit.x, top - 52, 150, 76, 0x5e3a18).setStrokeStyle(4, 0x2a1a0c);
-      this.add.image(exit.x, top - 62, ROOM_ICONS[kind]).setScale(2.5);
-      this.add.text(exit.x, top - 26, ROOM_NAMES[kind], { fontSize: '16px', color: '#ffe680', fontStyle: 'bold' }).setOrigin(0.5);
+      const icon = this.add.image(exit.x, top + 24, ROOM_ICONS[kind]);
+      icon.setScale(34 / icon.height);
 
       const doorway = this.add.zone(exit.x, exit.y - 40, 24, 80);
       this.physics.add.existing(doorway, true);
@@ -131,11 +129,20 @@ export class GameScene extends Phaser.Scene {
     this.player.sprite.setPosition(start.x, start.y);
     this.player.sprite.body.setVelocity(0, 0);
     this.cameras.main.flash(200, 255, 80, 80);
+    this.player.hurt(0, true);
+    this.checkDeath();
   }
 
   update() {
     if (this.clearing) return;
     if (this.player.sprite.y > WORLD_BOTTOM + 200) return this.respawn();
     this.player.update();
+  }
+
+  /** 체력이 0이 되면 런이 끝나고 스테이지 1부터 다시. */
+  checkDeath() {
+    if (getRun(this.registry).hp > 0 || this.clearing) return;
+    this.clearing = true;
+    this.player.die(() => this.scene.start('game', { level: 1, fresh: true }));
   }
 }

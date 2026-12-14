@@ -20,6 +20,12 @@ const PALETTE: Record<string, number> = {
   g: 0x66615a, // 돌 그늘
   O: 0xf2c94c, // 금화
   o: 0xc0922a, // 금화 그늘
+  L: 0xe8e2cf, // 뼈
+  l: 0xb5ad94, // 뼈 그늘
+  E: 0xff4a30, // 눈빛
+  A: 0x7a4a3a, // 녹슨 갑옷
+  a: 0x4e2e24, // 녹슨 갑옷 그늘
+  P: 0xcfe8ff, // 칼바람
   C: 0x8a5a2b, // 상자 나무
   c: 0x5e3a18, // 상자 나무 그늘
 };
@@ -261,4 +267,59 @@ export function createRoomTextures(scene: Phaser.Scene) {
   f.fillRect(3, 8, 1, 8);
   f.fillRect(12, 8, 1, 8);
   floor.refresh();
+}
+
+/** 칼 휘두를 때 앞에 생기는 초승달 궤적(12x18). */
+export function createSlashTexture(scene: Phaser.Scene) {
+  paint(scene, 'slash', [
+    '..PP........',
+    '....PP......',
+    '.....WPP....',
+    '......WWP...',
+    '.......WWP..',
+    '.......WWWP.',
+    '........WWP.',
+    '........WWWP',
+    '........WWWP',
+    '........WWWP',
+    '........WWWP',
+    '........WWP.',
+    '.......WWWP.',
+    '.......WWP..',
+    '......WWP...',
+    '.....WPP....',
+    '....PP......',
+    '..PP........',
+  ]);
+}
+
+const SKELETON_TOP = [
+  '.....KKKKKK.....',
+  '....KLLLLLLK....',
+  '...KLLLLLLLlK...',
+  '...KLKKLLKKlK...',
+  '...KLKEKLKElK...',
+  '...KLLLKKLLlK...',
+  '....KLlLLlLK....',
+  '....KKLKLKLK....',
+  '.....KKKKKK..K..',
+  '...KKAAAAAAKKdK.',
+  '..KLKAaAAaAKLdK.',
+  '..KLKAAAAAAKLdK.',
+  '..KlKAaAAaAKdK..',
+  '..KLKAAAAAAKKK..',
+  '..KKKKKKKKKKKH..',
+];
+
+/** 스테이지 보스: 녹슨 갑옷을 입은 해골 기사(16x20). */
+export function createBossTextures(scene: Phaser.Scene) {
+  paint(scene, 'boss-a', [...SKELETON_TOP, '....KLK..KLK....', '....KlK..KlK....', '....KLK..KLK....', '...KKLK..KLKK...', '...KKKK..KKKK...']);
+  paint(scene, 'boss-b', [...SKELETON_TOP, '....KLK..KLK....', '...KlK....KlK...', '..KLK......KLK..', '.KKLK......KLKK.', '.KKKK......KKKK.']);
+  scene.anims.create({ key: 'boss-walk', frames: [{ key: 'boss-a' }, { key: 'boss-b' }], frameRate: 5, repeat: -1 });
+}
+
+/** 하트(7x6): 체력 표시. */
+export function createHeartTextures(scene: Phaser.Scene) {
+  paint(scene, 'heart', ['.KK.KK.', 'KRRKRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...']);
+  paint(scene, 'heart-empty', ['.KK.KK.', 'KddKddK', 'KdddddK', '.KdddK.', '..KdK..', '...K...']);
 }
