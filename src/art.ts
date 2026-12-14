@@ -105,33 +105,50 @@ export function createPlatformTexture(scene: Phaser.Scene) {
   tex.refresh();
 }
 
-/** 스테이지 끝 깃발(12x24). */
-export function createFlagTexture(scene: Phaser.Scene) {
-  const rows = [
-    '.KK.........',
-    '.KYKKKKKKK..',
-    '.KdKRRRRRRK.',
-    '.KdKRRYRRRRK',
-    '.KdKRYYYRRRK',
-    '.KdKRRYRRRK.',
-    '.KdKRRRRRK..',
-    '.KdKKKKKK...',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    '.KdK........',
-    'KKKKK.......',
-    'KdddK.......',
-  ];
-  paint(scene, 'flag', rows);
+/** 스테이지 끝 돌문(20x28): 돌을 쌓은 아치, 안쪽은 새까만 통로. */
+export function createDoorTexture(scene: Phaser.Scene) {
+  const W = 20;
+  const H = 28;
+  const tex = scene.textures.createCanvas('door', W, H)!;
+  const ctx = tex.getContext();
+  const px = (x: number, y: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, 1, 1);
+  };
+  const cx = (W - 1) / 2;
+  const inOuter = (x: number, y: number) => (y >= 10 ? true : (x - cx) ** 2 + (y - 10) ** 2 <= 10.2 ** 2);
+  const inHole = (x: number, y: number) => x >= 5 && x <= 14 && (y >= 12 ? true : y >= 7 && (x - cx) ** 2 + (y - 12) ** 2 <= 5.2 ** 2);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inOuter(x, y)) continue;
+      const edge = !inOuter(x - 1, y) || !inOuter(x + 1, y) || !inOuter(x, y - 1) || x === 0 || x === W - 1;
+      if (inHole(x, y)) {
+        // 안쪽은 새까맣게, 아래로 갈수록 아주 조금만 밝게
+        px(x, y, y > 24 ? '#0c0b10' : '#050507');
+        continue;
+      }
+      if (edge) {
+        px(x, y, '#1c1a18');
+        continue;
+      }
+      const holeEdge = inHole(x - 1, y) || inHole(x + 1, y) || inHole(x, y + 1) || inHole(x, y - 1);
+      if (holeEdge) {
+        px(x, y, '#2b2825');
+        continue;
+      }
+      // 벽돌 쌓기: 3px 높이, 줄마다 엇갈림
+      const row = Math.floor(y / 3);
+      const off = row % 2 ? 2 : 0;
+      const bx = (x + off) % 5;
+      const mortar = y % 3 === 2 || bx === 4;
+      if (mortar) px(x, y, '#4a4640');
+      else {
+        const shade = (row * 7 + Math.floor((x + off) / 5) * 3) % 3;
+        const base = ['#8d877d', '#7a756c', '#9c968b'][shade];
+        px(x, y, bx === 0 && y % 3 === 0 ? '#b3ada1' : base);
+      }
+    }
+  }
+  tex.refresh();
 }

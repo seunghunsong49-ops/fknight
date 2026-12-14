@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import {
   KNIGHT_SCALE,
-  createFlagTexture,
+  createDoorTexture,
   createGrassTexture,
   createKnightTextures,
   createPlatformTexture,
@@ -36,7 +36,7 @@ export class GameScene extends Phaser.Scene {
       createKnightTextures(this);
       createGrassTexture(this);
       createPlatformTexture(this);
-      createFlagTexture(this);
+      createDoorTexture(this);
     }
     this.physics.world.gravity.y = GRAVITY;
 
@@ -46,14 +46,16 @@ export class GameScene extends Phaser.Scene {
     this.sky = this.add.graphics().setScrollFactor(0).setDepth(-10);
     const solids = this.buildTerrain();
 
-    const flag = this.physics.add.staticImage(this.stage.exit.x, this.stage.exit.y, 'flag').setOrigin(0.3, 1).setScale(ART_SCALE);
-    flag.refreshBody();
+    const door = this.add.image(this.stage.exit.x, this.stage.exit.y, 'door').setOrigin(0.5, 1).setScale(5);
+    // 문 안쪽 검은 통로에 몸이 들어가야 다음 스테이지로 넘어간다.
+    const doorway = this.add.zone(door.x, door.y - 40, 24, 80);
+    this.physics.add.existing(doorway, true);
 
     const { start } = this.stage;
     this.knight = this.physics.add.sprite(start.x, start.y, 'knight-stand').setScale(KNIGHT_SCALE).setDepth(5);
     this.knight.body.setSize(8, 16).setOffset(3, 0);
     this.physics.add.collider(this.knight, solids);
-    this.physics.add.overlap(this.knight, flag, () => this.clearStage());
+    this.physics.add.overlap(this.knight, doorway, () => this.clearStage());
 
     this.physics.world.setBounds(0, -2000, worldWidth, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -122,7 +124,7 @@ export class GameScene extends Phaser.Scene {
     if (this.clearing) return;
     this.clearing = true;
     this.physics.pause();
-    this.cameras.main.fadeOut(400, 255, 255, 255);
+    this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ level: this.level + 1 }));
   }
 

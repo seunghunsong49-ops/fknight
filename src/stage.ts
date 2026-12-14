@@ -61,7 +61,10 @@ export function generateStage(level: number): Stage {
       platforms.push({ col: run.col + 1, cols: run.cols - 2, y: surfaceY(ground) - 40 });
     } else if (run.height > 0 && run.col > 0 && run.cols >= 6 && Math.random() < 0.6) {
       const len = randInt(2, 3);
-      platforms.push({ col: run.col + randInt(1, run.cols - len - 1), cols: len, y: surfaceY(run.height) - 112 });
+      // 마지막 돌문 근처에는 발판을 두지 않는다.
+      const maxCol = Math.min(run.col + run.cols - len - 1, cols - 8 - len);
+      if (maxCol < run.col + 1) continue;
+      platforms.push({ col: randInt(run.col + 1, maxCol), cols: len, y: surfaceY(run.height) - 112 });
     }
   }
 
