@@ -46,7 +46,7 @@ export class GameScene extends Phaser.Scene {
     this.sky = this.add.graphics().setScrollFactor(0).setDepth(-10);
     const solids = this.buildTerrain();
 
-    const door = this.add.image(this.stage.exit.x, this.stage.exit.y, 'door').setOrigin(0.5, 1).setScale(5);
+    const door = this.add.image(this.stage.exit.x, this.stage.exit.y, 'door').setOrigin(0.5, 1).setScale(6);
     // 문 안쪽 검은 통로에 몸이 들어가야 다음 스테이지로 넘어간다.
     const doorway = this.add.zone(door.x, door.y - 40, 24, 80);
     this.physics.add.existing(doorway, true);
