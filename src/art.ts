@@ -348,3 +348,55 @@ export function createItemIcons(scene: Phaser.Scene) {
   paint(scene, 'item-holywater', ['....KK....', '...KHHK...', '....KK....', '...KPPK...', '..KPWPPK..', '.KPWPPPPK.', '.KPPPYPPK.', '.KPPYYYPK.', '..KPPYPK..', '...KKKK...']);
   paint(scene, 'item-ring', ['...KKKK...', '..KBBBBK..', '...KBBK...', '..KYKKYK..', '.KY....YK.', '.KY....YK.', '.KY....YK.', '..KYyyYK..', '...KKKK...', '..........']);
 }
+
+/** HUD 초상화: 정면에서 본 기사 투구(16x16). */
+export function createPortraitTexture(scene: Phaser.Scene) {
+  paint(scene, 'portrait', [
+    '......rRRr......',
+    '.....rRRRRr.....',
+    '....KKKKKKKK....',
+    '...KSWWSSSSsK...',
+    '..KSWSSSSSSSsK..',
+    '..KSWSSSSSSSdK..',
+    '..KSSSSSSSSSdK..',
+    '..KVVVVVVVVVVK..',
+    '..KSSSSVVSSSdK..',
+    '..KSsSSVVSSsdK..',
+    '..KSSKSVVSKSdK..',
+    '..KssSSVVSSsdK..',
+    '...KssSSSSsdK...',
+    '....KKddddKK....',
+    '..KKBBKKKKBBKK..',
+    '.KBBBBBYYBBBBBK.',
+  ]);
+  // 회전 베기 아이콘(12x12)
+  paint(scene, 'skill-whirl', [
+    '...PPPPP....',
+    '.PP.....WP..',
+    'P.........W.',
+    'P...KK....WP',
+    '...KWsK....W',
+    '..KWsK.....W',
+    '.KYK.......P',
+    'KHK.......P.',
+    'KK.......P..',
+    'P......PP...',
+    '.PPWWPP.....',
+    '............',
+  ]);
+  // 돌진 베기 아이콘(12x12)
+  paint(scene, 'skill-dash', [
+    '............',
+    '........KK..',
+    '.......KWWK.',
+    'PP....KWsK..',
+    '.....KWsK...',
+    'PPP.KWsK....',
+    '...KYsK.....',
+    'PPKHYK......',
+    '..KHK.......',
+    '.KKK........',
+    '............',
+    '............',
+  ]);
+}

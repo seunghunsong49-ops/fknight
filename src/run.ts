@@ -48,6 +48,36 @@ export const ITEM_ICONS: Record<string, string> = {
   '수호의 반지': 'item-ring',
 };
 
+/** TAB 창에 보이는 설명. 효과는 성장 단계에서 붙인다. */
+export const ITEM_DESC: Record<string, string> = {
+  '체력 물약': '붉은 약초를 달인 물약. 체력을 회복한다.',
+  '가죽 방패': '질긴 소가죽을 덧댄 방패. 받는 피해를 줄인다.',
+  '행운의 부적': '푸른 보석이 박힌 부적. 골드를 더 많이 얻는다.',
+  '강철 투구': '두꺼운 강철 투구. 최대 체력이 늘어난다.',
+  '민첩의 장화': '가볍게 무두질한 장화. 이동 속도가 빨라진다.',
+  '성수 한 병': '수도원의 축복받은 물. 쓰러져도 한 번 되살아난다.',
+  '수호의 반지': '수호 문장이 새겨진 반지. 맞은 뒤 무적 시간이 길어진다.',
+};
+
+export const SWORD_DESC: Record<string, string> = {
+  '나무 검': '훈련용 나무 검. 없는 것보단 낫다.',
+  '녹슨 검': '버려진 병사의 검. 날은 무디지만 쇠는 쇠다.',
+  '강철 검': '대장간에서 갓 벼린 튼튼한 검.',
+  '기사의 장검': '왕국 기사단에 내려지는 장검.',
+  '룬이 새겨진 검': '옛 문자가 희미하게 빛나는 검.',
+  '용살자의 대검': '전설 속 용을 베었다는 거대한 검.',
+};
+
+/** 스킬 3개. 효과는 다음 작업에서 붙인다. */
+export const SKILLS = [
+  { key: 'Q', name: '돌진 베기', icon: 'skill-dash', desc: '앞으로 빠르게 돌진하며 벤다.' },
+  { key: 'E', name: '방패 막기', icon: 'item-shield', desc: '잠시 모든 공격을 막는다.' },
+  { key: 'R', name: '회전 베기', icon: 'skill-whirl', desc: '몸을 돌려 주변을 모두 벤다.' },
+];
+
+/** 실제로 보스에게 들어가는 한 방 피해. */
+export const swordDamage = (run: RunState) => run.sword.atk * 2 + 1;
+
 export type Drop = { type: 'sword'; sword: Sword } | { type: 'item'; name: string };
 
 /** 보스가 떨어뜨릴 물건을 정한다. 스테이지가 깊을수록 좋은 검이 나올 확률이 오른다. */

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from '../player';
-import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -142,7 +142,7 @@ export class RoomScene extends Phaser.Scene {
 
     const boss = this.boss;
     if (boss?.active && Phaser.Geom.Intersects.RectangleToRectangle(hitbox, boss.getBounds())) {
-      const damage = run.sword.atk * 2 + 1;
+      const damage = swordDamage(run);
       boss.hp! -= damage;
       boss.hitUntil = this.time.now + 250;
       boss.setTint(0xff7070);

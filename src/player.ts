@@ -3,8 +3,8 @@ import { KNIGHT_SCALE } from './art';
 import { touch } from './input';
 import { getRun, updateRun } from './run';
 
-const SPEED = 260;
-const JUMP_VELOCITY = -620;
+export const SPEED = 260;
+export const JUMP_VELOCITY = -620;
 const ATTACK_COOLDOWN = 320;
 const INVULNERABLE_MS = 1000;
 
