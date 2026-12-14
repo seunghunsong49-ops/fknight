@@ -14,6 +14,9 @@ export interface RunState {
   items: string[];
 }
 
+/** 체력 물약 회복량(칸) */
+export const POTION_HEAL = 2;
+
 /** 전리품 가방 칸 수 */
 export const BAG_SIZE = 12;
 
@@ -53,7 +56,7 @@ export const ITEM_ICONS: Record<string, string> = {
 
 /** TAB 창에 보이는 설명. 효과는 성장 단계에서 붙인다. */
 export const ITEM_DESC: Record<string, string> = {
-  '체력 물약': '붉은 약초를 달인 물약. 줍는 즉시 마셔서 체력이 가득 찬다. 가방 칸을 쓰지 않는다.',
+  '체력 물약': '붉은 약초를 달인 물약. 줍는 즉시 마셔서 체력이 2칸 찬다. 가방 칸을 쓰지 않는다.',
   '가죽 방패': '질긴 소가죽을 덧댄 방패. 받는 피해를 줄인다.',
   '행운의 부적': '푸른 보석이 박힌 부적. 골드를 더 많이 얻는다.',
   '강철 투구': '두꺼운 강철 투구. 최대 체력이 늘어난다.',
@@ -129,8 +132,8 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
     }
   } else if (drop.name === '체력 물약') {
     // 체력 물약은 가방에 넣지 않고 그 자리에서 마신다.
-    const healed = run.maxHp - run.hp;
-    run.hp = run.maxHp;
+    const healed = Math.min(POTION_HEAL, run.maxHp - run.hp);
+    run.hp += healed;
     message = healed > 0 ? `체력 물약을 마셨다! 체력 +${healed}` : '체력 물약을 마셨다! (이미 가득)';
   } else if (run.items.length >= BAG_SIZE) {
     return { ok: false, message: `가방이 가득 찼다 (${BAG_SIZE}/${BAG_SIZE})` };
