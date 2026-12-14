@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 /** 횡스크롤 스테이지 생성기. 단위는 타일(화면상 64px) 칸. */
 export const TILE = 64;
 export const WORLD_BOTTOM = 800;
+/** 끝부분 평지 길이: 보상 방으로 가는 돌문 3개가 놓인다. */
+const END_FLAT = 11;
 
 export interface GroundRun {
   col: number; // 시작 칸
@@ -20,7 +22,8 @@ export interface Stage {
   runs: GroundRun[];
   platforms: Platform[];
   start: { x: number; y: number };
-  exit: { x: number; y: number };
+  /** 돌문 3개의 위치(문 아래 가운데) */
+  exits: { x: number; y: number }[];
 }
 
 const randInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
@@ -32,17 +35,17 @@ export function generateStage(level: number): Stage {
   const heights: number[] = [];
   let h = 3;
 
-  // 처음과 끝 6칸은 평지로 두고, 가운데는 구간마다 높이를 바꾸거나 구덩이를 넣는다.
+  // 처음 6칸과 끝부분은 평지로 두고, 가운데는 구간마다 높이를 바꾸거나 구덩이를 넣는다.
   while (heights.length < cols) {
     const remaining = cols - heights.length;
-    const safe = heights.length < 6 || remaining <= 6;
+    const safe = heights.length < 6 || remaining <= END_FLAT;
     if (!safe && Math.random() < 0.18 + level * 0.02) {
-      const pit = randInt(1, Math.min(3, remaining - 6));
+      const pit = randInt(1, Math.min(3, remaining - END_FLAT));
       for (let i = 0; i < pit; i++) heights.push(0);
       continue;
     }
     if (!safe) h = Phaser.Math.Clamp(h + randInt(-1, 1), 2, 5);
-    const len = safe ? Math.min(6, remaining) : Math.min(randInt(3, 8), remaining - 6);
+    const len = safe ? Math.min(heights.length < 6 ? 6 : END_FLAT, remaining) : Math.min(randInt(3, 8), remaining - END_FLAT);
     for (let i = 0; i < len; i++) heights.push(h);
   }
 
@@ -62,7 +65,7 @@ export function generateStage(level: number): Stage {
     } else if (run.height > 0 && run.col > 0 && run.cols >= 6 && Math.random() < 0.6) {
       const len = randInt(2, 3);
       // 마지막 돌문 근처에는 발판을 두지 않는다.
-      const maxCol = Math.min(run.col + run.cols - len - 1, cols - 8 - len);
+      const maxCol = Math.min(run.col + run.cols - len - 1, cols - END_FLAT - 2 - len);
       if (maxCol < run.col + 1) continue;
       platforms.push({ col: randInt(run.col + 1, maxCol), cols: len, y: surfaceY(run.height) - 112 });
     }
@@ -73,7 +76,7 @@ export function generateStage(level: number): Stage {
     runs,
     platforms,
     start: { x: 2 * TILE, y: surfaceY(heights[2]) - 60 },
-    exit: { x: (cols - 3) * TILE + TILE / 2, y: surfaceY(heights[cols - 3]) },
+    exits: [cols - 9, cols - 6, cols - 3].map((c) => ({ x: c * TILE + TILE / 2, y: surfaceY(heights[c]) })),
   };
 }
 

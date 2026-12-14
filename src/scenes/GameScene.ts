@@ -1,22 +1,15 @@
 import Phaser from 'phaser';
-import {
-  KNIGHT_SCALE,
-  createDoorTexture,
-  createGrassTexture,
-  createKnightTextures,
-  createPlatformTexture,
-} from '../art';
-import { touch } from '../input';
+import { Player } from '../player';
+import { ROOM_NAMES, RoomKind } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
-const SPEED = 260;
-const JUMP_VELOCITY = -620;
 const GRAVITY = 1500;
+const ROOM_ORDER: RoomKind[] = ['loot', 'sword', 'gold'];
+const ROOM_ICONS: Record<RoomKind, string> = { loot: 'chest-closed', sword: 'sword-stone', gold: 'gold-pile' };
 const ART_SCALE = 4;
 
 export class GameScene extends Phaser.Scene {
-  private knight!: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private player!: Player;
   private sky!: Phaser.GameObjects.Graphics;
   private stage!: Stage;
   private level = 1;
@@ -32,12 +25,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    if (!this.textures.exists('knight-stand')) {
-      createKnightTextures(this);
-      createGrassTexture(this);
-      createPlatformTexture(this);
-      createDoorTexture(this);
-    }
     this.physics.world.gravity.y = GRAVITY;
 
     this.stage = generateStage(this.level);
@@ -46,31 +33,42 @@ export class GameScene extends Phaser.Scene {
     this.sky = this.add.graphics().setScrollFactor(0).setDepth(-10);
     const solids = this.buildTerrain();
 
-    const door = this.add.image(this.stage.exit.x, this.stage.exit.y, 'door').setOrigin(0.5, 1).setScale(6);
-    // 문 안쪽 검은 통로에 몸이 들어가야 다음 스테이지로 넘어간다.
-    const doorway = this.add.zone(door.x, door.y - 40, 24, 80);
-    this.physics.add.existing(doorway, true);
-
     const { start } = this.stage;
-    this.knight = this.physics.add.sprite(start.x, start.y, 'knight-stand').setScale(KNIGHT_SCALE).setDepth(5);
-    this.knight.body.setSize(8, 16).setOffset(3, 0);
-    this.physics.add.collider(this.knight, solids);
-    this.physics.add.overlap(this.knight, doorway, () => this.clearStage());
+    this.player = new Player(this, start.x, start.y);
+    const knight = this.player.sprite;
+    this.physics.add.collider(knight, solids);
+    this.placeRoomDoors(knight);
 
     this.physics.world.setBounds(0, -2000, worldWidth, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
-    this.knight.setCollideWorldBounds(true);
+    knight.setCollideWorldBounds(true);
 
-    const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('A,D,W,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
-
-    this.cameras.main.startFollow(this.knight, true, 0.12, 0.12);
+    this.cameras.main.startFollow(knight, true, 0.12, 0.12);
+    this.cameras.main.fadeIn(400, 0, 0, 0);
     this.layout();
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
 
-    if (!this.scene.isActive('ui')) this.scene.launch('ui');
     this.registry.set('level', this.level);
+    this.registry.set('where', `스테이지 ${this.level}`);
+  }
+
+  /** 스테이지 끝에 전리품, 검, 골드 방으로 가는 돌문 3개와 표지판을 세운다. */
+  private placeRoomDoors(knight: Phaser.GameObjects.GameObject) {
+    this.stage.exits.forEach((exit, i) => {
+      const kind = ROOM_ORDER[i];
+      const door = this.add.image(exit.x, exit.y, 'door').setOrigin(0.5, 1).setScale(6);
+      const top = door.y - door.displayHeight;
+
+      // 문 위 표지판: 나무 판 + 보상 그림 + 이름
+      this.add.rectangle(exit.x, top - 52, 150, 76, 0x5e3a18).setStrokeStyle(4, 0x2a1a0c);
+      this.add.image(exit.x, top - 62, ROOM_ICONS[kind]).setScale(2.5);
+      this.add.text(exit.x, top - 26, ROOM_NAMES[kind], { fontSize: '16px', color: '#ffe680', fontStyle: 'bold' }).setOrigin(0.5);
+
+      const doorway = this.add.zone(exit.x, exit.y - 40, 24, 80);
+      this.physics.add.existing(doorway, true);
+      this.physics.add.overlap(knight, doorway, () => this.enterRoom(kind));
+    });
   }
 
   /** 땅 구간과 공중 발판을 그리고, 충돌용 정적 바디 그룹을 돌려준다. */
@@ -120,47 +118,24 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, WORLD_BOTTOM - Math.max(height, 600) - 400, this.stage.cols * TILE, Math.max(height, 600) + 400);
   }
 
-  private clearStage() {
+  private enterRoom(kind: RoomKind) {
     if (this.clearing) return;
     this.clearing = true;
     this.physics.pause();
     this.cameras.main.fadeOut(500, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ level: this.level + 1 }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('room', { kind, level: this.level }));
   }
 
   private respawn() {
     const { start } = this.stage;
-    this.knight.setPosition(start.x, start.y);
-    this.knight.body.setVelocity(0, 0);
+    this.player.sprite.setPosition(start.x, start.y);
+    this.player.sprite.body.setVelocity(0, 0);
     this.cameras.main.flash(200, 255, 80, 80);
   }
 
   update() {
     if (this.clearing) return;
-    if (this.knight.y > WORLD_BOTTOM + 200) return this.respawn();
-
-    const k = this.keys;
-    const left = k.A.isDown || k.LEFT.isDown || touch.left;
-    const right = k.D.isDown || k.RIGHT.isDown || touch.right;
-    const jump = k.W.isDown || k.UP.isDown || k.SPACE.isDown || touch.jump;
-    const body = this.knight.body;
-    const onGround = body.blocked.down || body.touching.down;
-
-    if (left === right) body.setVelocityX(0);
-    else {
-      body.setVelocityX(left ? -SPEED : SPEED);
-      this.knight.setFlipX(left);
-    }
-
-    if (jump && onGround) body.setVelocityY(JUMP_VELOCITY);
-
-    if (!onGround) {
-      this.knight.anims.stop();
-      this.knight.setTexture('knight-jump');
-    } else if (body.velocity.x !== 0) this.knight.anims.play('knight-walk', true);
-    else {
-      this.knight.anims.stop();
-      this.knight.setTexture('knight-stand');
-    }
+    if (this.player.sprite.y > WORLD_BOTTOM + 200) return this.respawn();
+    this.player.update();
   }
 }

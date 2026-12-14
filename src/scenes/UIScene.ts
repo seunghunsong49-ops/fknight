@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { touch } from '../input';
+import { getRun } from '../run';
 
 /** 카메라와 상관없이 화면에 고정되는 UI와 터치 버튼. */
 export class UIScene extends Phaser.Scene {
@@ -10,11 +11,18 @@ export class UIScene extends Phaser.Scene {
   create() {
     this.add.text(16, 12, 'fknight', { fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setShadow(2, 2, '#1d3f75', 0);
     this.add.text(16, 40, 'A / D 이동   W 점프   돌문으로 들어가기', { fontSize: '15px', color: '#ffffff' }).setShadow(1, 1, '#1d3f75', 0);
-    const stageText = this.add.text(16, 62, '', { fontSize: '15px', color: '#ffe680' }).setShadow(1, 1, '#1d3f75', 0);
-    const showLevel = () => stageText.setText(`스테이지 ${this.registry.get('level') ?? 1}`);
-    showLevel();
-    this.registry.events.on('changedata-level', showLevel);
-    this.registry.events.on('setdata', showLevel);
+    const style = { fontSize: '15px', color: '#ffe680' };
+    const where = this.add.text(16, 62, '', style).setShadow(1, 1, '#1d3f75', 0);
+    const status = this.add.text(16, 84, '', { ...style, color: '#ffffff', wordWrap: { width: 520 } }).setShadow(1, 1, '#1d3f75', 0);
+    const refresh = () => {
+      where.setText(this.registry.get('where') ?? '');
+      const run = getRun(this.registry);
+      const items = run.items.length ? run.items.join(', ') : '없음';
+      status.setText(`골드 ${run.gold}   검: ${run.sword.name} (공격력 ${run.sword.atk})\n전리품: ${items}`);
+    };
+    refresh();
+    this.registry.events.on('changedata', refresh);
+    this.registry.events.on('setdata', refresh);
 
     if (!this.sys.game.device.input.touch) return;
     const makeButton = (label: string, key: keyof typeof touch) => {

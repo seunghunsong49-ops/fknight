@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { RoomScene } from './scenes/RoomScene';
 import { UIScene } from './scenes/UIScene';
 
 new Phaser.Game({
@@ -13,5 +15,5 @@ new Phaser.Game({
     height: '100%',
   },
   physics: { default: 'arcade' },
-  scene: [GameScene, UIScene],
+  scene: [BootScene, GameScene, RoomScene, UIScene],
 });

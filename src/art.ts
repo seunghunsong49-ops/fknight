@@ -14,6 +14,14 @@ const PALETTE: Record<string, number> = {
   Y: 0xe8b642, // 금장
   W: 0xf6f8fb, // 칼날
   H: 0x6e4a28, // 손잡이
+  h: 0x4a3018, // 손잡이 그늘
+  y: 0xa87a1e, // 금장 그늘
+  G: 0x8d877d, // 돌
+  g: 0x66615a, // 돌 그늘
+  O: 0xf2c94c, // 금화
+  o: 0xc0922a, // 금화 그늘
+  C: 0x8a5a2b, // 상자 나무
+  c: 0x5e3a18, // 상자 나무 그늘
 };
 
 const BODY = [
@@ -39,7 +47,7 @@ const LEGS = {
 
 export const KNIGHT_SCALE = 5;
 
-function paint(scene: Phaser.Scene, key: string, rows: string[]) {
+export function paint(scene: Phaser.Scene, key: string, rows: string[]) {
   const w = rows[0].length;
   const tex = scene.textures.createCanvas(key, w, rows.length)!;
   const ctx = tex.getContext();
@@ -151,4 +159,106 @@ export function createDoorTexture(scene: Phaser.Scene) {
     }
   }
   tex.refresh();
+}
+
+const CHEST_BOTTOM = [
+  'KCcCCCCKKCCCCcCK',
+  'KCcCCCCCCCCCCcCK',
+  'KYyYYYYYYYYYYyYK',
+  'KCcCCCCCCCCCCcCK',
+  'KccccccccccccccK',
+  '.KKKKKKKKKKKKKK.',
+];
+
+const SWORD_IN_STONE = [
+  '....KKKK....',
+  '....KYyK....',
+  '....KKKK....',
+  '....KHhK....',
+  '....KHhK....',
+  '.KKKKKKKKKK.',
+  '.KYYYYYYYyK.',
+  '.KKKKKKKKKK.',
+  '....KWsK....',
+  '....KWsK....',
+  '....KWsK....',
+  '....KWsK....',
+  '....KWsK....',
+];
+
+const PEDESTAL = [
+  '..KKKKKKKK..',
+  '.KGGGGGGGGK.',
+  '.KGgGGGGgGK.',
+  'KGGGGGGGGGGK',
+  'KGgGGGgGGGGK',
+  'KggggggggggK',
+  'KKKKKKKKKKKK',
+];
+
+/** 보상 방에 쓰는 그림들: 상자, 바위에 꽂힌 검, 금화 더미, 돌벽, 돌바닥. */
+export function createRoomTextures(scene: Phaser.Scene) {
+  paint(scene, 'chest-closed', [
+    '.KKKKKKKKKKKKKK.',
+    'KCCCCCCCCCCCCCCK',
+    'KCcCCCCCCCCCCcCK',
+    'KYyYYYYYYYYYYyYK',
+    'KCcCCCCYYCCCCcCK',
+    'KKKKKKKYyKKKKKKK',
+    ...CHEST_BOTTOM,
+  ]);
+  paint(scene, 'chest-open', [
+    '.KKKKKKKKKKKKKK.',
+    'KCCCCCCCCCCCCCCK',
+    'KYyYYYYYYYYYYyYK',
+    'KccccccccccccccK',
+    'KVVOVVVVVVOVVVVK',
+    'KKKKKKKKKKKKKKKK',
+    ...CHEST_BOTTOM,
+  ]);
+  paint(scene, 'sword-stone', [...SWORD_IN_STONE, ...PEDESTAL]);
+  paint(scene, 'pedestal', [...SWORD_IN_STONE.map(() => '............'), '..KKKVVKKK..', ...PEDESTAL.slice(1)]);
+  paint(scene, 'gold-pile', [
+    '.......KK.......',
+    '......KOoK......',
+    '....KKOOOoKK....',
+    '...KOOoOOOOoK...',
+    '..KOOOOOoOOOOK..',
+    '.KOoOOOOOOOoOOK.',
+    '.KOOOOoOOOOOOoK.',
+    'KOOoOOOOOOoOOOOK',
+    'KooooooooooooooK',
+    'KKKKKKKKKKKKKKKK',
+  ]);
+  paint(scene, 'coin', ['.KKK.', 'KOOoK', 'KOYoK', 'KOooK', '.KKK.']);
+
+  // 돌벽(16x16): 엇갈린 벽돌
+  const wall = scene.textures.createCanvas('stone-wall', 16, 16)!;
+  const w = wall.getContext();
+  w.fillStyle = '#2e2b28';
+  w.fillRect(0, 0, 16, 16);
+  const bricks: [number, number, number][] = [
+    [0, 0, 7], [8, 0, 8], [-4, 4, 8], [5, 4, 7], [13, 4, 7], [0, 8, 7], [8, 8, 8], [-4, 12, 8], [5, 12, 7], [13, 12, 7],
+  ];
+  bricks.forEach(([x, y, len], i) => {
+    w.fillStyle = ['#4a4641', '#44403b', '#4f4b45'][i % 3];
+    w.fillRect(x, y, len, 3);
+    w.fillStyle = '#58534c';
+    w.fillRect(Math.max(x, 0), y, 2, 1);
+  });
+  wall.refresh();
+
+  // 돌바닥(16x16): 윗면이 밝은 판석
+  const floor = scene.textures.createCanvas('stone-floor', 16, 16)!;
+  const f = floor.getContext();
+  f.fillStyle = '#6f6a62';
+  f.fillRect(0, 0, 16, 16);
+  f.fillStyle = '#8d877d';
+  f.fillRect(0, 0, 16, 2);
+  f.fillStyle = '#4a4640';
+  f.fillRect(0, 7, 16, 1);
+  f.fillRect(7, 2, 1, 5);
+  f.fillRect(3, 8, 1, 8);
+  f.fillRect(12, 8, 1, 8);
+  floor.refresh();
 }
