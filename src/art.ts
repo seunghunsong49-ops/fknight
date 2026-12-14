@@ -323,3 +323,28 @@ export function createHeartTextures(scene: Phaser.Scene) {
   paint(scene, 'heart', ['.KK.KK.', 'KRRKRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...']);
   paint(scene, 'heart-empty', ['.KK.KK.', 'KddKddK', 'KdddddK', '.KdddK.', '..KdK..', '...K...']);
 }
+
+/** 떨어지는 아이템 아이콘(10x10, 검은 12x12). 이름은 run.ts의 ITEM_ICONS와 맞춘다. */
+export function createItemIcons(scene: Phaser.Scene) {
+  paint(scene, 'item-sword', [
+    '..........KK',
+    '.........KWK',
+    '........KWsK',
+    '.......KWsK.',
+    '......KWsK..',
+    '.KK..KWsK...',
+    '.KYKKWsK....',
+    '..KYWsK.....',
+    '..KHYK......',
+    '.KHhKYK.....',
+    'KYKK..KK....',
+    'KK..........',
+  ]);
+  paint(scene, 'item-potion', ['...KKKK...', '...KHHK...', '....KK....', '...KRRK...', '..KRWRRK..', '.KRWRRRRK.', '.KRRRRRRK.', '.KRRRRrRK.', '..KrrrrK..', '...KKKK...']);
+  paint(scene, 'item-shield', ['.KKKKKKKK.', 'KCCCYYCCCK', 'KCCCYYCCCK', 'KYYYYYYYYK', 'KCCCYYCCcK', '.KCCYYCcK.', '.KCCYYCcK.', '..KCYYcK..', '...KYcK...', '....KK....']);
+  paint(scene, 'item-amulet', ['..KKKKKK..', '.K......K.', 'K........K', '.K......K.', '..K....K..', '...KKKK...', '..KYYYYK..', '..KYBBYK..', '..KYYYyK..', '...KKKK...']);
+  paint(scene, 'item-helmet', ['...KKKK...', '..KSSSsK..', '.KSWSSSsK.', '.KSSSSSsK.', '.KSSVVVVK.', '.KSSSSSsK.', '.KsSSSSdK.', '..KdddddK.', '...KKKKK..', '..........']);
+  paint(scene, 'item-boots', ['..KKKK....', '..KCCK....', '..KCCK....', '..KYYK....', '..KCCK....', '..KCCCKK..', '..KCCCCCK.', '..KcccccK.', '..KKKKKKK.', '..........']);
+  paint(scene, 'item-holywater', ['....KK....', '...KHHK...', '....KK....', '...KPPK...', '..KPWPPK..', '.KPWPPPPK.', '.KPPPYPPK.', '.KPPYYYPK.', '..KPPYPK..', '...KKKK...']);
+  paint(scene, 'item-ring', ['...KKKK...', '..KBBBBK..', '...KBBK...', '..KYKKYK..', '.KY....YK.', '.KY....YK.', '.KY....YK.', '..KYyyYK..', '...KKKK...', '..........']);
+}

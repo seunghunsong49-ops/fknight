@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from '../player';
-import { ROOM_NAMES, RoomKind, claimReward, getRun, newRun, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -183,29 +183,71 @@ export class RoomScene extends Phaser.Scene {
     this.cameras.main.shake(200, 0.01);
     this.exitOpen = true;
     this.lockText?.destroy();
-    this.time.delayedCall(600, () => this.placeReward(boss.x));
+    this.dropLoot(boss.x, boss.y - 30);
   }
 
-  /** 보스를 쓰러뜨린 자리에 검(바위에 꽂힌 검) 또는 상자가 나타난다. */
-  private placeReward(x: number) {
-    x = Phaser.Math.Clamp(x, 300, this.width - 300);
-    const key = this.kind === 'sword' ? 'sword-stone' : 'chest-closed';
-    const reward = this.add.image(x, FLOOR_TOP, key).setOrigin(0.5, 1).setScale(ART + 1).setAlpha(0);
-    this.tweens.add({ targets: reward, alpha: 1, duration: 400 });
-    const glow = this.add.circle(x, FLOOR_TOP - reward.displayHeight / 2, reward.displayWidth * 0.8, 0xfff3b0, 0.2).setDepth(-1);
-    this.tweens.add({ targets: glow, alpha: 0.05, yoyo: true, repeat: -1, duration: 700 });
-    const zone = this.add.zone(x, FLOOR_TOP - reward.displayHeight / 2, reward.displayWidth, reward.displayHeight);
-    this.physics.add.existing(zone, true);
+  /** 보스가 쓰러진 자리에서 아이템이 툭 튀어 떨어진다. 가까이 가서 H로 줍는다. */
+  private dropLoot(x: number, y: number) {
+    const drop = rollDrop(this.kind, this.level);
+    const item = this.physics.add.image(x, y, dropIcon(drop)).setScale(ART + 1).setDepth(4);
+    item.setVelocity(Phaser.Math.Between(-60, 60), -420).setBounce(0.35).setDrag(200, 0);
+    this.physics.add.collider(item, this.ground);
+    item.setCollideWorldBounds(true);
 
-    let claimed = false;
-    this.physics.add.overlap(this.player.sprite, zone, () => {
-      if (claimed) return;
-      claimed = true;
-      glow.destroy();
-      reward.setTexture(this.kind === 'sword' ? 'pedestal' : 'chest-open');
-      const message = claimReward(this.registry, this.kind, this.level);
-      this.floatText(x, FLOOR_TOP - 230, message, '#ffffff', 22);
+    const prompt = this.createPickupPrompt(dropName(drop));
+    let picked = false;
+    const pick = () => {
+      if (picked || !prompt.visible) return;
+      picked = true;
+      prompt.destroy();
+      const message = applyDrop(this.registry, drop);
+      this.tweens.add({
+        targets: item,
+        x: this.player.sprite.x,
+        y: this.player.sprite.y - 30,
+        scale: 1,
+        alpha: 0,
+        duration: 250,
+        onComplete: () => item.destroy(),
+      });
+      this.floatText(this.player.sprite.x, this.player.sprite.y - 150, message, '#ffffff', 22);
+    };
+    this.input.keyboard!.on('keydown-H', pick);
+    prompt.setInteractive(new Phaser.Geom.Rectangle(-90, -22, 180, 44), Phaser.Geom.Rectangle.Contains).on('pointerdown', pick);
+
+    // 매 프레임: 땅에 닿으면 살짝 둥실, 기사가 가까우면 안내 표시
+    let landedAt = 0;
+    this.events.on('update', () => {
+      if (picked || !item.active) return;
+      if (!landedAt && item.body!.blocked.down) {
+        landedAt = this.time.now;
+        item.body!.setAllowGravity(false);
+        item.setVelocity(0, 0);
+        (item.body as Phaser.Physics.Arcade.Body).moves = false;
+        this.tweens.add({ targets: item, y: item.y - 10, yoyo: true, repeat: -1, duration: 600, ease: 'Sine.easeInOut' });
+      }
+      const near = landedAt > 0 && Phaser.Math.Distance.Between(item.x, item.y, this.player.sprite.x, this.player.sprite.y) < 110;
+      prompt.setVisible(near).setPosition(item.x, item.y - 70);
     });
+  }
+
+  /** [H] 습득하기 안내: 흰색 그라데이션 키캡 + 문구. */
+  private createPickupPrompt(name: string) {
+    const key = this.add.graphics();
+    key.fillStyle(0x000000, 0.35).fillRoundedRect(-80, -15, 36, 36, 7); // 그림자
+    key.fillGradientStyle(0xffffff, 0xffffff, 0xb9c0c9, 0xb9c0c9, 1);
+    key.fillRect(-82, -18, 34, 34);
+    key.lineStyle(2, 0x5a6270, 1).strokeRoundedRect(-82, -18, 34, 34, 6);
+    const letter = this.add.text(-65, -1, 'H', { fontSize: '22px', color: '#2a2f38', fontStyle: 'bold' }).setOrigin(0.5);
+    const label = this.add
+      .text(-40, -1, '습득하기', { fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0, 0.5)
+      .setShadow(2, 2, '#000000', 0);
+    const title = this.add
+      .text(0, -40, name, { fontSize: '16px', color: '#ffe680', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setShadow(2, 2, '#000000', 0);
+    return this.add.container(0, 0, [key, letter, label, title]).setDepth(9).setVisible(false);
   }
 
   private floatText(x: number, y: number, message: string, color: string, size = 20) {
