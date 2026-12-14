@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { EssenceDrops } from '../essence';
 import { Player } from '../player';
-import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, recordBossKill, rollDrop, swordDamage, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -16,6 +17,7 @@ type Boss = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody & { hp?: number; m
  */
 export class RoomScene extends Phaser.Scene {
   private player!: Player;
+  private essence!: EssenceDrops;
   private kind: RoomKind = 'gold';
   private level = 1;
   private leaving = false;
@@ -65,6 +67,7 @@ export class RoomScene extends Phaser.Scene {
     this.player = new Player(this, 120, FLOOR_TOP - 60);
     const knight = this.player.sprite;
     this.physics.add.collider(knight, this.ground);
+    this.essence = new EssenceDrops(this, this.ground, this.player);
     this.physics.add.overlap(knight, doorway, () => this.tryLeave());
     this.physics.world.setBounds(0, -2000, width, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -184,7 +187,8 @@ export class RoomScene extends Phaser.Scene {
     this.exitOpen = true;
     this.lockText?.destroy();
     this.dropLoot(boss.x, boss.y - 30);
-    if (recordBossKill(this.registry) !== null) this.time.delayedCall(500, () => this.player.awaken());
+    // 보스는 몬스터의 정수를 반드시 3개 남긴다.
+    this.essence.spawn(boss.x, boss.y - 30, 3);
   }
 
   /** 보스가 쓰러진 자리에서 아이템이 툭 튀어 떨어진다. 가까이 가서 H로 줍는다. */
@@ -293,6 +297,7 @@ export class RoomScene extends Phaser.Scene {
   update() {
     if (this.leaving && !this.player.isDead) return;
     this.player.update();
+    this.essence.update();
 
     const boss = this.boss;
     if (boss?.active && boss.body.enable) {

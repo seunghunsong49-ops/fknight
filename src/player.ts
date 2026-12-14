@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AWAKENINGS, KNIGHT_SCALE, knightKey } from './art';
+import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, knightKey } from './art';
 import { touch } from './input';
 import { getRun, updateRun } from './run';
 
@@ -24,7 +24,8 @@ export class Player {
     this.scene = scene;
     this.sprite = scene.physics.add.sprite(x, y, knightKey('stand', 0)).setScale(KNIGHT_SCALE).setDepth(5);
     this.refreshLook();
-    this.sprite.body.setSize(8, 16).setOffset(3, 0);
+    // 24x24 그림 안에서 원래 16x16 기사 몸통 위치에 충돌 상자를 맞춘다.
+    this.sprite.body.setSize(8, 16).setOffset(KNIGHT_OFFSET.x + 3, KNIGHT_OFFSET.y);
     this.keys = scene.input.keyboard!.addKeys('A,D,W,J,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     // 키를 아주 짧게 눌러도 놓치지 않도록 키 이벤트로 바로 공격
     scene.input.keyboard!.on('keydown-J', () => this.attack());
@@ -42,7 +43,7 @@ export class Player {
     this.tier = getRun(this.scene.registry).awaken;
     this.sprite.setTexture(knightKey('stand', this.tier));
     if (this.tier >= 3 && !this.aura) {
-      this.aura = this.scene.add.circle(this.sprite.x, this.sprite.y, 56, 0x9fdcff, 0.22).setDepth(4);
+      this.aura = this.scene.add.circle(this.center.x, this.center.y, 62, 0x9fdcff, 0.22).setDepth(4);
       this.scene.tweens.add({ targets: this.aura, alpha: 0.08, scale: 1.15, yoyo: true, repeat: -1, duration: 800 });
     }
   }
@@ -50,7 +51,7 @@ export class Player {
   /** 각성 연출: 번쩍이며 외형이 바뀌고 이름이 뜬다. */
   awaken() {
     this.refreshLook();
-    const { x, y } = this.sprite;
+    const { x, y } = this.center;
     const cam = this.scene.cameras.main;
     cam.flash(400, 255, 240, 200);
     const ring = this.scene.add.circle(x, y, 20, 0xfff3b0, 0.6).setDepth(6);
@@ -63,6 +64,11 @@ export class Player {
     this.scene.tweens.add({ targets: text, y: y - 250, alpha: 0, delay: 1200, duration: 800, onComplete: () => text.destroy() });
   }
 
+  /** 몸통(충돌 상자) 가운데. 그림은 날개나 광륜 때문에 위로 더 크다. */
+  get center() {
+    return this.sprite.body.center;
+  }
+
   get facing() {
     return this.sprite.flipX ? -1 : 1;
   }
@@ -73,7 +79,7 @@ export class Player {
     this.nextAttack = now + ATTACK_COOLDOWN;
 
     const dir = this.facing;
-    const { x, y } = this.sprite;
+    const { x, y } = this.center;
     const slash = this.scene.add.image(x + dir * 52, y - 4, 'slash').setScale(KNIGHT_SCALE).setFlipX(dir < 0).setDepth(6);
     this.scene.tweens.add({ targets: slash, alpha: 0, x: slash.x + dir * 16, duration: 160, onComplete: () => slash.destroy() });
     // 칼을 내지르는 느낌으로 살짝 앞으로
@@ -125,7 +131,7 @@ export class Player {
   }
 
   update() {
-    this.aura?.setPosition(this.sprite.x, this.sprite.y);
+    this.aura?.setPosition(this.center.x, this.center.y);
     if (this.dead) return;
     const k = this.keys;
     const knight = this.sprite;

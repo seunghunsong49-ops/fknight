@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { EssenceDrops } from '../essence';
+import { Monsters } from '../monsters';
 import { Player } from '../player';
 import { RoomKind, getRun, newRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
@@ -10,6 +12,8 @@ const ART_SCALE = 4;
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
+  private monsters!: Monsters;
+  private essence!: EssenceDrops;
   private sky!: Phaser.GameObjects.Graphics;
   private stage!: Stage;
   private level = 1;
@@ -38,6 +42,10 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, start.x, start.y);
     const knight = this.player.sprite;
     this.physics.add.collider(knight, solids);
+    this.essence = new EssenceDrops(this, solids, this.player);
+    this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath());
+    this.player.onAttack = (hitbox) => this.monsters.hit(hitbox);
+    this.spawnMonsters();
     this.placeRoomDoors(knight);
 
     this.physics.world.setBounds(0, -2000, worldWidth, WORLD_BOTTOM + 2400);
@@ -137,6 +145,21 @@ export class GameScene extends Phaser.Scene {
     if (this.clearing) return;
     if (this.player.sprite.y > WORLD_BOTTOM + 200) return this.respawn();
     this.player.update();
+    this.monsters.update();
+    this.essence.update();
+  }
+
+  /** 처음과 끝(돌문 앞)을 뺀 땅 구간에 몬스터를 흩어 놓는다. 깊은 스테이지일수록 많다. */
+  private spawnMonsters() {
+    const lastCol = this.stage.cols - 12;
+    const runs = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 4 && r.col >= 6 && r.col + r.cols <= lastCol);
+    const count = Math.min(runs.length * 2, 3 + this.level);
+    for (let i = 0; i < count && runs.length; i++) {
+      const run = runs[i % runs.length];
+      const minX = (run.col + 0.5) * TILE;
+      const maxX = (run.col + run.cols - 0.5) * TILE;
+      this.monsters.spawn(Phaser.Math.Between(minX, maxX), surfaceY(run.height), minX, maxX);
+    }
   }
 
   /** 체력이 0이 되면 런이 끝나고 스테이지 1부터 다시. */

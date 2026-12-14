@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, BOSSES_PER_AWAKEN, MAX_AWAKEN, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -36,6 +36,7 @@ export class UIScene extends Phaser.Scene {
   private whereText!: Phaser.GameObjects.Text;
   private detail?: Phaser.GameObjects.Container;
   private bagText!: Phaser.GameObjects.Text;
+  private essenceText!: Phaser.GameObjects.Text;
   private portrait!: Phaser.GameObjects.Image;
   private tab: Tab = 'stats';
   private selectedItem = 0;
@@ -93,15 +94,18 @@ export class UIScene extends Phaser.Scene {
     frame.lineStyle(4, GOLD).strokeRoundedRect(12, 12, 126, 126, 10);
     frame.lineStyle(2, 0x8a6a1e).strokeRoundedRect(18, 18, 114, 114, 7);
     c.add(frame);
-    this.portrait = this.add.image(75, 80, portraitKey(0)).setScale(9);
+    this.portrait = this.add.image(75, 75, portraitKey(0));
     c.add(this.portrait);
 
     // 골드 + 가방 칸
     c.add(this.add.image(164, 22, 'coin').setScale(3));
     this.goldText = this.add.text(178, 12, '', { ...FONT, fontSize: '17px', color: '#ffe680', fontStyle: 'bold' });
     c.add(this.goldText);
-    c.add(this.add.image(290, 22, 'item-amulet').setScale(2));
-    this.bagText = this.add.text(304, 12, '', { ...FONT, fontSize: '17px', color: '#e8e2cf', fontStyle: 'bold' });
+    c.add(this.add.image(250, 22, 'essence').setScale(3));
+    this.essenceText = this.add.text(264, 12, '', { ...FONT, fontSize: '17px', color: '#d9b3ff', fontStyle: 'bold' });
+    c.add(this.essenceText);
+    c.add(this.add.image(340, 22, 'item-amulet').setScale(2));
+    this.bagText = this.add.text(354, 12, '', { ...FONT, fontSize: '17px', color: '#e8e2cf', fontStyle: 'bold' });
     c.add(this.bagText);
 
     const hpBack = this.add.graphics();
@@ -153,7 +157,9 @@ export class UIScene extends Phaser.Scene {
     this.hpText.setText(`${run.hp} / ${run.maxHp}`);
     this.goldText.setText(`${run.gold}`);
     this.bagText.setText(`${run.items.length} / ${BAG_SIZE}`);
+    this.essenceText.setText(run.awaken >= MAX_AWAKEN ? `${run.essence}` : `${run.essence} / ${ESSENCE_FOR_AWAKEN[run.awaken + 1]}`);
     this.portrait.setTexture(portraitKey(run.awaken));
+    this.portrait.setScale(108 / this.portrait.height);
     if (this.detail) this.buildDetail();
   }
 
@@ -207,10 +213,13 @@ export class UIScene extends Phaser.Scene {
     face.fillStyle(0x2b3a55).fillRoundedRect(20, 18, 96, 96, 10);
     face.lineStyle(3, GOLD).strokeRoundedRect(20, 18, 96, 96, 10);
     c.add(face);
-    c.add(this.add.image(68, 68, portraitKey(run.awaken)).setScale(7));
+    const face2 = this.add.image(68, 66, portraitKey(run.awaken));
+    c.add(face2.setScale(84 / face2.height));
     c.add(this.add.text(136, 18, AWAKENINGS[run.awaken].name, { ...FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }));
-    const nextAt = (run.awaken + 1) * BOSSES_PER_AWAKEN;
-    const sub = run.awaken >= MAX_AWAKEN ? `각성 ${run.awaken}단계 (최고)` : `각성 ${run.awaken}단계 · 다음 각성까지 보스 ${nextAt - run.bossKills}마리`;
+    const sub =
+      run.awaken >= MAX_AWAKEN
+        ? `각성 ${run.awaken}단계 (최고) · 정수 ${run.essence}개`
+        : `각성 ${run.awaken}단계 · 몬스터의 정수 ${run.essence} / ${ESSENCE_FOR_AWAKEN[run.awaken + 1]}`;
     c.add(this.add.text(136, 48, sub, { ...FONT, fontSize: '14px', color: '#ffe680' }));
 
     // 탭 버튼
@@ -253,9 +262,10 @@ export class UIScene extends Phaser.Scene {
     return text;
   }
 
-  private drawStats({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
+  private drawStats({ c, W, H, top }: Body, run: ReturnType<typeof getRun>) {
     const rows: [string, string, string][] = [
-      ['각성', `${run.awaken}단계`, `보스를 ${BOSSES_PER_AWAKEN}마리 쓰러뜨릴 때마다 각성한다(최대 ${MAX_AWAKEN}단계). 각성하면 최대 체력 +1, 갑옷과 깃털 색이 바뀐다.`],
+      ['각성', `${run.awaken}단계`, `몬스터의 정수를 ${ESSENCE_FOR_AWAKEN.slice(1).join(' / ')}개 모으면 차례로 각성한다(최대 ${MAX_AWAKEN}단계). 각성하면 외형이 완전히 바뀌고 최대 체력 +1.`],
+      ['몬스터의 정수', `${run.essence}개`, '몬스터를 쓰러뜨리면 확률로 떨어지는 보랏빛 구슬. 고블린 35%, 해골 병사 50%, 보스는 반드시 3개. 닿으면 모인다.'],
       ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 보스에게 닿거나 구덩이에 빠지면 1 줄어든다.'],
       ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. 검 공격력(${run.sword.atk}) × 2 + 1로 계산한다.`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],
@@ -267,7 +277,7 @@ export class UIScene extends Phaser.Scene {
       ['스테이지', `${this.registry.get('level') ?? 1}`, '돌문을 지날 때마다 1씩 올라가고, 지형이 길고 험해진다.'],
     ];
     rows.forEach(([k, v, d], i) => {
-      const y = top + i * 42;
+      const y = top + i * Math.min(42, (H - top - 16) / rows.length);
       this.txt(c, 30, y, k, '#ffe680', 16, 0, true);
       this.txt(c, 150, y, v, '#ffffff', 16, 0, true);
       this.txt(c, 270, y + 1, d, '#9a9488', 13, W - 300);

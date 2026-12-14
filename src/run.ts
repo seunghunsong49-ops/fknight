@@ -9,7 +9,8 @@ export interface Sword {
 export interface RunState {
   /** 각성 단계(0~3) */
   awaken: number;
-  bossKills: number;
+  /** 지금까지 모은 몬스터의 정수 */
+  essence: number;
   hp: number;
   maxHp: number;
   gold: number;
@@ -41,7 +42,7 @@ export const SWORDS: Sword[] = [
 
 const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
 
-export const newRun = (): RunState => ({ awaken: 0, bossKills: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
+export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -154,19 +155,20 @@ export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunSt
   registry.set('run', { ...run, ...change(run) });
 }
 
-/** 보스 2마리마다 한 단계씩 각성(최대 3). */
-export const BOSSES_PER_AWAKEN = 2;
+/** 각성 단계별로 필요한 누적 정수 수(1단계 5개, 2단계 15개, 3단계 30개). */
+export const ESSENCE_FOR_AWAKEN = [0, 5, 15, 30];
 export const MAX_AWAKEN = 3;
 
-/** 보스 처치를 기록하고, 이번에 각성했다면 새 단계를 돌려준다. 각성하면 최대 체력 +1, 체력 +1. */
-export function recordBossKill(registry: Phaser.Data.DataManager): number | null {
+/** 정수 하나를 모으고, 이번에 각성했다면 새 단계를 돌려준다. 각성하면 최대 체력 +1, 체력 +1. */
+export function collectEssence(registry: Phaser.Data.DataManager): number | null {
   const run = getRun(registry);
-  const bossKills = run.bossKills + 1;
-  const tier = Math.min(MAX_AWAKEN, Math.floor(bossKills / BOSSES_PER_AWAKEN));
+  const essence = run.essence + 1;
+  let tier = run.awaken;
+  while (tier < MAX_AWAKEN && essence >= ESSENCE_FOR_AWAKEN[tier + 1]) tier++;
   if (tier > run.awaken) {
-    registry.set('run', { ...run, bossKills, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
+    registry.set('run', { ...run, essence, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
     return tier;
   }
-  registry.set('run', { ...run, bossKills });
+  registry.set('run', { ...run, essence });
   return null;
 }

@@ -26,7 +26,11 @@ const PALETTE: Record<string, number> = {
   A: 0x7a4a3a, // 녹슨 갑옷
   a: 0x4e2e24, // 녹슨 갑옷 그늘
   P: 0xcfe8ff, // 칼바람
-  C: 0x8a5a2b, // 상자 나무
+  N: 0x6aa84f, // 고블린 피부
+  n: 0x3f7a32, // 고블린 피부 그늘
+  M: 0xb06cff, // 몬스터의 정수
+  m: 0x6a2fbf, // 몬스터의 정수 그늘
+  C: 0x8a5a2b, // 상자 나무 / 각성 망토
   c: 0x5e3a18, // 상자 나무 그늘
 };
 
@@ -68,31 +72,140 @@ export function paint(scene: Phaser.Scene, key: string, rows: string[], override
   tex.refresh();
 }
 
-/** 각성 단계별 이름과 색 바꾸기. 0은 처음 모습. */
-export const AWAKENINGS: { name: string; colors: Record<string, number> }[] = [
-  { name: '견습 기사', colors: {} },
+/**
+ * 각성 단계별 외형. 기본 기사(16x16)를 24x24 판 가운데 아래에 놓고,
+ * 뒤쪽 겹(망토, 빛날개)과 앞쪽 겹(어깨갑옷, 투구 장식, 큰 검, 광륜)을 덧그린 뒤 외곽선을 둘러 완전히 다른 실루엣을 만든다.
+ */
+interface Layer {
+  rows: string[];
+  x: number;
+  y: number;
+}
+
+interface Awakening {
+  name: string;
+  colors: Record<string, number>;
+  back: Layer[];
+  front: Layer[];
+}
+
+const CAPE_SHORT: Layer = { x: 3, y: 15, rows: ['...CC', '..CCC', '.CCCc', '.CCCc', 'CCCcc', 'CCcc.', 'Ccc..', 'cc...'] };
+const CAPE_LONG: Layer = {
+  x: 1,
+  y: 14,
+  rows: ['.....CC', '....CCC', '...CCCC', '..CCCCc', '..CCCCc', '.CCCCcc', '.CCCCcc', 'CCCCcc.', 'CCCcc..', 'Cccc...'],
+};
+const PAULDRON_SMALL: Layer = { x: 14, y: 15, rows: ['YYY', 'SWs', 'sdd'] };
+const PAULDRON_BIG: Layer = { x: 13, y: 14, rows: ['.YYY.', 'YSWSs', 'YsSsd', '.ydd.'] };
+const HELM_WING: Layer = { x: 3, y: 7, rows: ['W....', 'WW...', 'SWW..', '.SWWW', '..SSS'] };
+const HORNS: Layer[] = [
+  { x: 5, y: 6, rows: ['Y...', 'YY..', '.YY.', '..yY'] },
+  { x: 14, y: 6, rows: ['...Y', '..YY', '.YY.', 'Yy..'] },
+  { x: 8, y: 10, rows: ['YYYYYY'] },
+];
+const LONG_BLADE: Layer = { x: 18, y: 6, rows: ['W.', 'Ws', 'Ws', 'Ws', 'Ws', 'Ws'] };
+const GREAT_BLADE: Layer = { x: 17, y: 3, rows: ['.W.', 'WWs', 'WWs', 'WWs', 'WWs', 'WWs', 'WWs', 'WWs', 'WWs'] };
+const GREAT_GUARD: Layer = { x: 16, y: 18, rows: ['YYYYY'] };
+const LIGHT_WINGS: Layer = {
+  x: 0,
+  y: 5,
+  rows: [
+    '......WW..',
+    '....WWPW..',
+    '..WWPPW...',
+    '.WPPPWW...',
+    'WPPPWWP...',
+    'WPPWWPP...',
+    '.WPWPPW...',
+    '.WWPPW....',
+    '..WPPW....',
+    '..WPW.....',
+    '...WW.....',
+    '....W.....',
+  ],
+};
+const HALO: Layer = { x: 8, y: 2, rows: ['.OOOO.', 'O....O', '.OOOO.'] };
+const FLAME_PLUME: Layer = { x: 10, y: 5, rows: ['.R.', 'RRr', '.RR'] };
+const LIGHT_BLADE: Layer = { x: 17, y: 2, rows: ['..W', '.W.', 'WPP', 'WPP', 'WPP', 'WPP', 'WPP', 'WPP', 'WPP', 'WPP'] };
+
+export const AWAKENINGS: Awakening[] = [
+  { name: '견습 기사', colors: {}, back: [], front: [] },
   {
     name: '은빛 기사',
-    colors: { S: 0xf6f9fc, s: 0xc6d0db, d: 0x7d8999, R: 0xf2c94c, r: 0xa87a1e, B: 0x2a5fa0, b: 0x173a66 },
+    colors: { S: 0xf6f9fc, s: 0xc6d0db, d: 0x7d8999, R: 0xf2c94c, r: 0xa87a1e, B: 0x2a5fa0, b: 0x173a66, C: 0x2a5fa0, c: 0x173a66 },
+    back: [CAPE_SHORT],
+    front: [HELM_WING, PAULDRON_SMALL, LONG_BLADE],
   },
   {
-    name: '황금 기사',
-    colors: { S: 0xf8eab6, W: 0xfff8dc, s: 0xd9b962, d: 0x987a2e, R: 0xf6f6f6, r: 0xb8b8c4, B: 0xa8262c, b: 0x6e1418, Y: 0xfff0a0 },
+    name: '황금 성기사',
+    colors: {
+      S: 0xf8eab6, W: 0xfff8dc, s: 0xd9b962, d: 0x987a2e, R: 0xf6f6f6, r: 0xb8b8c4,
+      B: 0xa8262c, b: 0x6e1418, Y: 0xffe27a, y: 0xb88a22, C: 0xb3262e, c: 0x6e1418,
+    },
+    back: [CAPE_LONG],
+    front: [...HORNS, PAULDRON_BIG, GREAT_BLADE, GREAT_GUARD],
   },
   {
     name: '성광 기사',
-    colors: { S: 0xffffff, s: 0xcfe4ff, d: 0x7fa4d6, R: 0x5fd0ff, r: 0x2a80c4, B: 0xf4f4f4, b: 0xb8c4d8, Y: 0xffd84a },
+    colors: {
+      S: 0xffffff, s: 0xd6e8ff, d: 0x86a8d8, R: 0x5fd0ff, r: 0x2a80c4, B: 0xf4f4f4, b: 0xb8c4d8,
+      Y: 0xffd84a, y: 0xc9a030, P: 0x9fe0ff, C: 0xf4f0e0, c: 0xc9b26a, O: 0xfff07a,
+    },
+    back: [LIGHT_WINGS, CAPE_SHORT],
+    front: [HALO, FLAME_PLUME, PAULDRON_BIG, LIGHT_BLADE, GREAT_GUARD],
   },
 ];
+
+export const KNIGHT_SIZE = 24;
+/** 24x24 판에서 원래 16x16 기사가 놓이는 위치 */
+export const KNIGHT_OFFSET = { x: 4, y: 8 };
+
+/** 겹을 쌓아 문자 격자를 만들고, 새로 그린 부분에 외곽선을 두른다. */
+function composeKnight(tier: number, legs: string[]) {
+  const N = KNIGHT_SIZE;
+  const grid: string[][] = Array.from({ length: N }, () => Array<string>(N).fill('.'));
+  const place = ({ rows, x, y }: Layer) =>
+    rows.forEach((row, dy) => [...row].forEach((ch, dx) => ch !== '.' && grid[y + dy]?.[x + dx] !== undefined && (grid[y + dy][x + dx] = ch)));
+  const { back, front } = AWAKENINGS[tier];
+  back.forEach(place);
+  place({ rows: [...BODY, ...legs], x: KNIGHT_OFFSET.x, y: KNIGHT_OFFSET.y });
+  front.forEach(place);
+  // 외곽선: 비어 있는 칸 옆에 색칠된 칸이 있으면 검은 테두리
+  const out = grid.map((r) => [...r]);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      if (grid[y][x] !== '.') continue;
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+        const c = grid[y + dy]?.[x + dx];
+        return c !== undefined && c !== '.' && c !== 'K';
+      });
+      if (near) out[y][x] = 'K';
+    }
+  return out.map((r) => r.join(''));
+}
+
+/** 머리와 어깨(허리 위)만 남기고, 그림이 있는 부분에 맞춰 정사각형으로 자른다. */
+function portraitCrop(full: string[]) {
+  const rows = full.slice(0, 18);
+  let top = rows.findIndex((r) => /[^.]/.test(r));
+  const cols = [...rows.join('')].map((c, i) => (c !== '.' ? i % KNIGHT_SIZE : -1)).filter((x) => x >= 0);
+  // 칼끝은 빼고 몸 쪽만 기준으로
+  const left = Math.min(...cols);
+  const right = Math.min(Math.max(...cols), 17);
+  const size = Math.max(18 - top, right - left + 1);
+  top = 18 - size;
+  const x0 = Math.max(0, Math.round((left + right + 1) / 2 - size / 2));
+  return full.slice(Math.max(0, top), 18).map((r) => r.slice(x0, x0 + size).padEnd(size, '.'));
+}
 
 export const knightKey = (pose: string, tier: number) => `knight-${pose}-${tier}`;
 export const portraitKey = (tier: number) => `portrait-${tier}`;
 
 export function createKnightTextures(scene: Phaser.Scene) {
   AWAKENINGS.forEach(({ colors }, tier) => {
-    for (const [name, legs] of Object.entries(LEGS)) paint(scene, knightKey(name, tier), [...BODY, ...legs], colors);
-    // 초상화: 게임 속 기사의 옆모습 머리와 어깨를 그대로 잘라 쓴다(칼은 뺌).
-    paint(scene, portraitKey(tier), BODY.slice(0, 10).map((row) => row.slice(1, 13)), colors);
+    for (const [name, legs] of Object.entries(LEGS)) paint(scene, knightKey(name, tier), composeKnight(tier, legs), colors);
+    // 초상화: 게임 속 옆모습의 머리와 어깨 부분을 잘라 쓴다.
+    paint(scene, portraitKey(tier), portraitCrop(composeKnight(tier, LEGS.stand)), colors);
     scene.anims.create({
       key: `knight-walk-${tier}`,
       frames: [{ key: knightKey('walk', tier) }, { key: knightKey('stand', tier) }],
@@ -404,4 +517,25 @@ export function createSkillIcons(scene: Phaser.Scene) {
     '............',
     '............',
   ]);
+}
+
+const GOBLIN_TOP = [
+  '...KKKKK....',
+  '..KNNNNNK...',
+  '.KNNNNENKK..',
+  'KNKNNNNNNK..',
+  '.KNNnKKnK...',
+  '..KnNNNK....',
+  '.KCCCCCK.K..',
+  'KNCcCCCKNWK.',
+  'KNKCCCcKKK..',
+  '..KCCCCK....',
+];
+
+/** 일반 몬스터: 고블린(12x12) + 몬스터의 정수(7x7). 해골 병사는 보스 그림을 작게 쓴다. */
+export function createMonsterTextures(scene: Phaser.Scene) {
+  paint(scene, 'goblin-a', [...GOBLIN_TOP, '..KNK.KNK...', '..KKK.KKK...']);
+  paint(scene, 'goblin-b', [...GOBLIN_TOP, '.KNK...KNK..', '.KKK...KKK..']);
+  scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
+  paint(scene, 'essence', ['..KKK..', '.KMMMK.', 'KMWMMmK', 'KMMMMmK', 'KMMMmmK', '.KmmmK.', '..KKK..']);
 }
