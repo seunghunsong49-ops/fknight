@@ -9,7 +9,12 @@ export class UIScene extends Phaser.Scene {
 
   create() {
     this.add.text(16, 12, 'fknight', { fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setShadow(2, 2, '#1d3f75', 0);
-    this.add.text(16, 40, 'A / D 이동   W 점프', { fontSize: '15px', color: '#ffffff' }).setShadow(1, 1, '#1d3f75', 0);
+    this.add.text(16, 40, 'A / D 이동   W 점프   깃발까지 가기', { fontSize: '15px', color: '#ffffff' }).setShadow(1, 1, '#1d3f75', 0);
+    const stageText = this.add.text(16, 62, '', { fontSize: '15px', color: '#ffe680' }).setShadow(1, 1, '#1d3f75', 0);
+    const showLevel = () => stageText.setText(`스테이지 ${this.registry.get('level') ?? 1}`);
+    showLevel();
+    this.registry.events.on('changedata-level', showLevel);
+    this.registry.events.on('setdata', showLevel);
 
     if (!this.sys.game.device.input.touch) return;
     const makeButton = (label: string, key: keyof typeof touch) => {

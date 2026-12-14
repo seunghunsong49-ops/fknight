@@ -88,3 +88,50 @@ export function createGrassTexture(scene: Phaser.Scene) {
   for (const [x, y] of [[2, 6], [9, 9], [13, 2], [5, 12], [11, 14], [0, 1]]) dctx.fillRect(x, y, 2, 1);
   deep.refresh();
 }
+
+/** 공중 발판(16x8): 풀 윗면 + 흙 아랫면. */
+export function createPlatformTexture(scene: Phaser.Scene) {
+  const tex = scene.textures.createCanvas('platform', 16, 8)!;
+  const ctx = tex.getContext();
+  ctx.fillStyle = '#7a5230';
+  ctx.fillRect(0, 2, 16, 6);
+  ctx.fillStyle = '#5e3e22';
+  ctx.fillRect(0, 7, 16, 1);
+  for (const x of [3, 9, 13]) ctx.fillRect(x, 4, 2, 1);
+  ctx.fillStyle = '#6cc04a';
+  ctx.fillRect(0, 0, 16, 3);
+  ctx.fillStyle = '#9be070';
+  ctx.fillRect(0, 0, 16, 1);
+  tex.refresh();
+}
+
+/** 스테이지 끝 깃발(12x24). */
+export function createFlagTexture(scene: Phaser.Scene) {
+  const rows = [
+    '.KK.........',
+    '.KYKKKKKKK..',
+    '.KdKRRRRRRK.',
+    '.KdKRRYRRRRK',
+    '.KdKRYYYRRRK',
+    '.KdKRRYRRRK.',
+    '.KdKRRRRRK..',
+    '.KdKKKKKK...',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    '.KdK........',
+    'KKKKK.......',
+    'KdddK.......',
+  ];
+  paint(scene, 'flag', rows);
+}
