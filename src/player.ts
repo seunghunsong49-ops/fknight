@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { KNIGHT_SCALE } from './art';
+import { AWAKENINGS, KNIGHT_SCALE, knightKey } from './art';
 import { touch } from './input';
 import { getRun, updateRun } from './run';
 
@@ -22,7 +22,8 @@ export class Player {
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, 'knight-stand').setScale(KNIGHT_SCALE).setDepth(5);
+    this.sprite = scene.physics.add.sprite(x, y, knightKey('stand', 0)).setScale(KNIGHT_SCALE).setDepth(5);
+    this.refreshLook();
     this.sprite.body.setSize(8, 16).setOffset(3, 0);
     this.keys = scene.input.keyboard!.addKeys('A,D,W,J,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     // 키를 아주 짧게 눌러도 놓치지 않도록 키 이벤트로 바로 공격
@@ -31,6 +32,35 @@ export class Player {
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!scene.sys.game.device.input.touch && p.leftButtonDown()) this.attack();
     });
+  }
+
+  private tier = 0;
+  private aura?: Phaser.GameObjects.Arc;
+
+  /** 각성 단계에 맞춰 외형을 바꾼다. 성광 기사(3단계)는 몸 주위에 은은한 빛. */
+  refreshLook() {
+    this.tier = getRun(this.scene.registry).awaken;
+    this.sprite.setTexture(knightKey('stand', this.tier));
+    if (this.tier >= 3 && !this.aura) {
+      this.aura = this.scene.add.circle(this.sprite.x, this.sprite.y, 56, 0x9fdcff, 0.22).setDepth(4);
+      this.scene.tweens.add({ targets: this.aura, alpha: 0.08, scale: 1.15, yoyo: true, repeat: -1, duration: 800 });
+    }
+  }
+
+  /** 각성 연출: 번쩍이며 외형이 바뀌고 이름이 뜬다. */
+  awaken() {
+    this.refreshLook();
+    const { x, y } = this.sprite;
+    const cam = this.scene.cameras.main;
+    cam.flash(400, 255, 240, 200);
+    const ring = this.scene.add.circle(x, y, 20, 0xfff3b0, 0.6).setDepth(6);
+    this.scene.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+    const text = this.scene.add
+      .text(x, y - 210, `각성! ${AWAKENINGS[this.tier].name}`, { fontSize: '30px', color: '#ffe680', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(9)
+      .setShadow(3, 3, '#000000', 0);
+    this.scene.tweens.add({ targets: text, y: y - 250, alpha: 0, delay: 1200, duration: 800, onComplete: () => text.destroy() });
   }
 
   get facing() {
@@ -95,6 +125,7 @@ export class Player {
   }
 
   update() {
+    this.aura?.setPosition(this.sprite.x, this.sprite.y);
     if (this.dead) return;
     const k = this.keys;
     const knight = this.sprite;
@@ -119,11 +150,11 @@ export class Player {
 
     if (!onGround) {
       knight.anims.stop();
-      knight.setTexture('knight-jump');
-    } else if (body.velocity.x !== 0) knight.anims.play('knight-walk', true);
+      knight.setTexture(knightKey('jump', this.tier));
+    } else if (body.velocity.x !== 0) knight.anims.play(`knight-walk-${this.tier}`, true);
     else {
       knight.anims.stop();
-      knight.setTexture('knight-stand');
+      knight.setTexture(knightKey('stand', this.tier));
     }
   }
 }

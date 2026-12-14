@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { touch } from '../input';
+import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
+import { BAG_SIZE, BOSSES_PER_AWAKEN, MAX_AWAKEN, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -35,6 +36,7 @@ export class UIScene extends Phaser.Scene {
   private whereText!: Phaser.GameObjects.Text;
   private detail?: Phaser.GameObjects.Container;
   private bagText!: Phaser.GameObjects.Text;
+  private portrait!: Phaser.GameObjects.Image;
   private tab: Tab = 'stats';
   private selectedItem = 0;
 
@@ -91,7 +93,8 @@ export class UIScene extends Phaser.Scene {
     frame.lineStyle(4, GOLD).strokeRoundedRect(12, 12, 126, 126, 10);
     frame.lineStyle(2, 0x8a6a1e).strokeRoundedRect(18, 18, 114, 114, 7);
     c.add(frame);
-    c.add(this.add.image(75, 80, 'portrait').setScale(9));
+    this.portrait = this.add.image(75, 80, portraitKey(0)).setScale(9);
+    c.add(this.portrait);
 
     // 골드 + 가방 칸
     c.add(this.add.image(164, 22, 'coin').setScale(3));
@@ -150,6 +153,7 @@ export class UIScene extends Phaser.Scene {
     this.hpText.setText(`${run.hp} / ${run.maxHp}`);
     this.goldText.setText(`${run.gold}`);
     this.bagText.setText(`${run.items.length} / ${BAG_SIZE}`);
+    this.portrait.setTexture(portraitKey(run.awaken));
     if (this.detail) this.buildDetail();
   }
 
@@ -187,7 +191,7 @@ export class UIScene extends Phaser.Scene {
     const run = getRun(this.registry);
     const { width, height } = this.scale;
     const W = Math.min(760, width - 40);
-    const H = Math.min(500, height - 40);
+    const H = Math.min(600, height - 40);
     const c = this.add.container(Math.round((width - W) / 2), Math.round((height - H) / 2)).setDepth(20);
     this.detail = c;
 
@@ -195,30 +199,41 @@ export class UIScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(PANEL, 0.97).fillRoundedRect(0, 0, W, H, 16);
     bg.lineStyle(3, GOLD).strokeRoundedRect(0, 0, W, H, 16);
-    bg.lineStyle(1, 0x5a4a20).lineBetween(20, 74, W - 20, 74);
+    bg.lineStyle(1, 0x5a4a20).lineBetween(20, 126, W - 20, 126);
     c.add(bg);
+
+    // 머리말: 기사 얼굴 + 각성 이름 (어느 탭에서든 보인다)
+    const face = this.add.graphics();
+    face.fillStyle(0x2b3a55).fillRoundedRect(20, 18, 96, 96, 10);
+    face.lineStyle(3, GOLD).strokeRoundedRect(20, 18, 96, 96, 10);
+    c.add(face);
+    c.add(this.add.image(68, 68, portraitKey(run.awaken)).setScale(7));
+    c.add(this.add.text(136, 18, AWAKENINGS[run.awaken].name, { ...FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }));
+    const nextAt = (run.awaken + 1) * BOSSES_PER_AWAKEN;
+    const sub = run.awaken >= MAX_AWAKEN ? `각성 ${run.awaken}단계 (최고)` : `각성 ${run.awaken}단계 · 다음 각성까지 보스 ${nextAt - run.bossKills}마리`;
+    c.add(this.add.text(136, 48, sub, { ...FONT, fontSize: '14px', color: '#ffe680' }));
 
     // 탭 버튼
     const tabW = 120;
     TABS.forEach((t, i) => {
-      const x = 20 + i * (tabW + 10);
+      const x = 136 + i * (tabW + 10);
       const active = t.id === this.tab;
       const btn = this.add.graphics();
-      if (active) btn.fillGradientStyle(0xfff3c4, 0xfff3c4, GOLD, GOLD, 1).fillRect(x, 20, tabW, 40);
-      else btn.fillStyle(0x2a2733).fillRect(x, 20, tabW, 40);
-      btn.lineStyle(2, active ? 0xffffff : 0x5a5560).strokeRect(x, 20, tabW, 40);
+      if (active) btn.fillGradientStyle(0xfff3c4, 0xfff3c4, GOLD, GOLD, 1).fillRect(x, 76, tabW, 38);
+      else btn.fillStyle(0x2a2733).fillRect(x, 76, tabW, 38);
+      btn.lineStyle(2, active ? 0xffffff : 0x5a5560).strokeRect(x, 76, tabW, 38);
       c.add(btn);
       const label = this.add
-        .text(x + tabW / 2, 40, `${t.label}`, { ...FONT, fontSize: '17px', color: active ? '#2a1a0c' : '#e8e2cf', fontStyle: 'bold' })
+        .text(x + tabW / 2, 95, `${t.label}`, { ...FONT, fontSize: '17px', color: active ? '#2a1a0c' : '#e8e2cf', fontStyle: 'bold' })
         .setOrigin(0.5);
       c.add(label);
-      const hit = this.add.zone(x, 20, tabW, 40).setOrigin(0).setInteractive({ useHandCursor: true });
+      const hit = this.add.zone(x, 76, tabW, 38).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', () => this.showTab(t.id));
       c.add(hit);
     });
     c.add(this.add.text(W - 20, 32, '←/→ 넘기기   TAB 닫기', { ...FONT, fontSize: '13px', color: '#9a9488' }).setOrigin(1, 0));
 
-    const body = { c, W, H, top: 92 };
+    const body = { c, W, H, top: 144 };
     if (this.tab === 'stats') this.drawStats(body, run);
     else if (this.tab === 'weapon') this.drawWeapon(body, run);
     else if (this.tab === 'skills') this.drawSkills(body);
@@ -240,6 +255,7 @@ export class UIScene extends Phaser.Scene {
 
   private drawStats({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
     const rows: [string, string, string][] = [
+      ['각성', `${run.awaken}단계`, `보스를 ${BOSSES_PER_AWAKEN}마리 쓰러뜨릴 때마다 각성한다(최대 ${MAX_AWAKEN}단계). 각성하면 최대 체력 +1, 갑옷과 깃털 색이 바뀐다.`],
       ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 보스에게 닿거나 구덩이에 빠지면 1 줄어든다.'],
       ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. 검 공격력(${run.sword.atk}) × 2 + 1로 계산한다.`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],
@@ -251,7 +267,7 @@ export class UIScene extends Phaser.Scene {
       ['스테이지', `${this.registry.get('level') ?? 1}`, '돌문을 지날 때마다 1씩 올라가고, 지형이 길고 험해진다.'],
     ];
     rows.forEach(([k, v, d], i) => {
-      const y = top + i * 44;
+      const y = top + i * 42;
       this.txt(c, 30, y, k, '#ffe680', 16, 0, true);
       this.txt(c, 150, y, v, '#ffffff', 16, 0, true);
       this.txt(c, 270, y + 1, d, '#9a9488', 13, W - 300);

@@ -53,13 +53,13 @@ const LEGS = {
 
 export const KNIGHT_SCALE = 5;
 
-export function paint(scene: Phaser.Scene, key: string, rows: string[]) {
+export function paint(scene: Phaser.Scene, key: string, rows: string[], override: Record<string, number> = {}) {
   const w = rows[0].length;
   const tex = scene.textures.createCanvas(key, w, rows.length)!;
   const ctx = tex.getContext();
   rows.forEach((row, y) =>
     [...row].forEach((ch, x) => {
-      const c = PALETTE[ch];
+      const c = override[ch] ?? PALETTE[ch];
       if (c === undefined) return;
       ctx.fillStyle = '#' + c.toString(16).padStart(6, '0');
       ctx.fillRect(x, y, 1, 1);
@@ -68,14 +68,37 @@ export function paint(scene: Phaser.Scene, key: string, rows: string[]) {
   tex.refresh();
 }
 
-export function createKnightTextures(scene: Phaser.Scene) {
-  for (const [name, legs] of Object.entries(LEGS)) paint(scene, `knight-${name}`, [...BODY, ...legs]);
+/** 각성 단계별 이름과 색 바꾸기. 0은 처음 모습. */
+export const AWAKENINGS: { name: string; colors: Record<string, number> }[] = [
+  { name: '견습 기사', colors: {} },
+  {
+    name: '은빛 기사',
+    colors: { S: 0xf6f9fc, s: 0xc6d0db, d: 0x7d8999, R: 0xf2c94c, r: 0xa87a1e, B: 0x2a5fa0, b: 0x173a66 },
+  },
+  {
+    name: '황금 기사',
+    colors: { S: 0xf8eab6, W: 0xfff8dc, s: 0xd9b962, d: 0x987a2e, R: 0xf6f6f6, r: 0xb8b8c4, B: 0xa8262c, b: 0x6e1418, Y: 0xfff0a0 },
+  },
+  {
+    name: '성광 기사',
+    colors: { S: 0xffffff, s: 0xcfe4ff, d: 0x7fa4d6, R: 0x5fd0ff, r: 0x2a80c4, B: 0xf4f4f4, b: 0xb8c4d8, Y: 0xffd84a },
+  },
+];
 
-  scene.anims.create({
-    key: 'knight-walk',
-    frames: [{ key: 'knight-walk' }, { key: 'knight-stand' }],
-    frameRate: 8,
-    repeat: -1,
+export const knightKey = (pose: string, tier: number) => `knight-${pose}-${tier}`;
+export const portraitKey = (tier: number) => `portrait-${tier}`;
+
+export function createKnightTextures(scene: Phaser.Scene) {
+  AWAKENINGS.forEach(({ colors }, tier) => {
+    for (const [name, legs] of Object.entries(LEGS)) paint(scene, knightKey(name, tier), [...BODY, ...legs], colors);
+    // 초상화: 게임 속 기사의 옆모습 머리와 어깨를 그대로 잘라 쓴다(칼은 뺌).
+    paint(scene, portraitKey(tier), BODY.slice(0, 10).map((row) => row.slice(1, 13)), colors);
+    scene.anims.create({
+      key: `knight-walk-${tier}`,
+      frames: [{ key: knightKey('walk', tier) }, { key: knightKey('stand', tier) }],
+      frameRate: 8,
+      repeat: -1,
+    });
   });
 }
 
@@ -350,9 +373,7 @@ export function createItemIcons(scene: Phaser.Scene) {
 }
 
 /** HUD 초상화: 정면에서 본 기사 투구(16x16). */
-export function createPortraitTexture(scene: Phaser.Scene) {
-  // 게임 속 기사의 옆모습 머리와 어깨를 그대로 잘라 쓴다(칼은 뺌).
-  paint(scene, 'portrait', BODY.slice(0, 10).map((row) => row.slice(1, 13)));
+export function createSkillIcons(scene: Phaser.Scene) {
   // 회전 베기 아이콘(12x12)
   paint(scene, 'skill-whirl', [
     '...PPPPP....',

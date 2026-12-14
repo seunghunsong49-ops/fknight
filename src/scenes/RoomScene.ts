@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Player } from '../player';
-import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, recordBossKill, rollDrop, swordDamage, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -184,6 +184,7 @@ export class RoomScene extends Phaser.Scene {
     this.exitOpen = true;
     this.lockText?.destroy();
     this.dropLoot(boss.x, boss.y - 30);
+    if (recordBossKill(this.registry) !== null) this.time.delayedCall(500, () => this.player.awaken());
   }
 
   /** 보스가 쓰러진 자리에서 아이템이 툭 튀어 떨어진다. 가까이 가서 H로 줍는다. */

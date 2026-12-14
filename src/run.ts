@@ -7,6 +7,9 @@ export interface Sword {
 }
 
 export interface RunState {
+  /** 각성 단계(0~3) */
+  awaken: number;
+  bossKills: number;
   hp: number;
   maxHp: number;
   gold: number;
@@ -38,7 +41,7 @@ export const SWORDS: Sword[] = [
 
 const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
 
-export const newRun = (): RunState => ({ hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
+export const newRun = (): RunState => ({ awaken: 0, bossKills: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -77,21 +80,21 @@ export const SWORD_DESC: Record<string, string> = {
 /** 스킬 3개. 효과는 다음 작업에서 붙인다. */
 export const SKILLS = [
   {
-    key: 'Q',
+    key: 'Y',
     name: '돌진 베기',
     icon: 'skill-dash',
     desc: '바라보는 방향으로 3칸가량 빠르게 돌진하며, 지나가는 길의 적을 모두 벤다. 구덩이를 건널 때도 쓸 수 있다.',
     cooldown: 4,
   },
   {
-    key: 'E',
+    key: 'U',
     name: '방패 막기',
     icon: 'item-shield',
     desc: '1.5초 동안 방패를 들어 모든 공격을 막는다. 막는 동안에는 이동이 느려진다.',
     cooldown: 8,
   },
   {
-    key: 'R',
+    key: 'I',
     name: '회전 베기',
     icon: 'skill-whirl',
     desc: '몸을 크게 돌려 주변의 적을 모두 벤다. 기본 공격의 3배 피해를 준다.',
@@ -149,4 +152,21 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
 export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunState) => Partial<RunState>) {
   const run = getRun(registry);
   registry.set('run', { ...run, ...change(run) });
+}
+
+/** 보스 2마리마다 한 단계씩 각성(최대 3). */
+export const BOSSES_PER_AWAKEN = 2;
+export const MAX_AWAKEN = 3;
+
+/** 보스 처치를 기록하고, 이번에 각성했다면 새 단계를 돌려준다. 각성하면 최대 체력 +1, 체력 +1. */
+export function recordBossKill(registry: Phaser.Data.DataManager): number | null {
+  const run = getRun(registry);
+  const bossKills = run.bossKills + 1;
+  const tier = Math.min(MAX_AWAKEN, Math.floor(bossKills / BOSSES_PER_AWAKEN));
+  if (tier > run.awaken) {
+    registry.set('run', { ...run, bossKills, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
+    return tier;
+  }
+  registry.set('run', { ...run, bossKills });
+  return null;
 }
