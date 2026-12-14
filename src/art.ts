@@ -351,24 +351,8 @@ export function createItemIcons(scene: Phaser.Scene) {
 
 /** HUD 초상화: 정면에서 본 기사 투구(16x16). */
 export function createPortraitTexture(scene: Phaser.Scene) {
-  paint(scene, 'portrait', [
-    '......rRRr......',
-    '.....rRRRRr.....',
-    '....KKKKKKKK....',
-    '...KSWWSSSSsK...',
-    '..KSWSSSSSSSsK..',
-    '..KSWSSSSSSSdK..',
-    '..KSSSSSSSSSdK..',
-    '..KVVVVVVVVVVK..',
-    '..KSSSSVVSSSdK..',
-    '..KSsSSVVSSsdK..',
-    '..KSSKSVVSKSdK..',
-    '..KssSSVVSSsdK..',
-    '...KssSSSSsdK...',
-    '....KKddddKK....',
-    '..KKBBKKKKBBKK..',
-    '.KBBBBBYYBBBBBK.',
-  ]);
+  // 게임 속 기사의 옆모습 머리와 어깨를 그대로 잘라 쓴다(칼은 뺌).
+  paint(scene, 'portrait', BODY.slice(0, 10).map((row) => row.slice(1, 13)));
   // 회전 베기 아이콘(12x12)
   paint(scene, 'skill-whirl', [
     '...PPPPP....',

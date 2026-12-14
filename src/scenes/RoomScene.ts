@@ -198,9 +198,13 @@ export class RoomScene extends Phaser.Scene {
     let picked = false;
     const pick = () => {
       if (picked || !prompt.visible) return;
+      const { ok, message } = applyDrop(this.registry, drop);
+      if (!ok) {
+        this.floatText(item.x, item.y - 120, message, '#ff9a8a', 18);
+        return;
+      }
       picked = true;
       prompt.destroy();
-      const message = applyDrop(this.registry, drop);
       this.tweens.add({
         targets: item,
         x: this.player.sprite.x,

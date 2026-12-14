@@ -1,17 +1,32 @@
 import Phaser from 'phaser';
 import { touch } from '../input';
-import { SPEED } from '../player';
-import { ITEM_DESC, ITEM_ICONS, SKILLS, SWORD_DESC, getRun, swordDamage } from '../run';
+import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
+import { BAG_SIZE, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
 const FONT = { fontFamily: 'sans-serif' };
+
+type Tab = 'stats' | 'weapon' | 'skills' | 'items';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'stats', label: '스탯' },
+  { id: 'weapon', label: '무기' },
+  { id: 'skills', label: '스킬' },
+  { id: 'items', label: '전리품' },
+];
 
 /**
  * 화면에 고정되는 인터페이스.
  * - 왼쪽 아래 HUD: 기사 초상화, 체력, 스킬 3칸, 골드
  * - TAB: 스탯, 무기, 갖고 있는 전리품 상세 창
  */
+interface Body {
+  c: Phaser.GameObjects.Container;
+  W: number;
+  H: number;
+  top: number;
+}
+
 export class UIScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Container;
   private hpFill!: Phaser.GameObjects.Graphics;
@@ -19,6 +34,9 @@ export class UIScene extends Phaser.Scene {
   private goldText!: Phaser.GameObjects.Text;
   private whereText!: Phaser.GameObjects.Text;
   private detail?: Phaser.GameObjects.Container;
+  private bagText!: Phaser.GameObjects.Text;
+  private tab: Tab = 'stats';
+  private selectedItem = 0;
 
   constructor() {
     super('ui');
@@ -42,6 +60,15 @@ export class UIScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     kb.addCapture('TAB');
     kb.on('keydown-TAB', () => this.toggleDetail());
+    // 창이 열려 있을 때 ←/→ 또는 1~4로 탭 넘기기
+    const step = (d: number) => {
+      if (!this.detail) return;
+      const i = TABS.findIndex((t) => t.id === this.tab);
+      this.showTab(TABS[(i + d + TABS.length) % TABS.length].id);
+    };
+    kb.on('keydown-LEFT', () => step(-1));
+    kb.on('keydown-RIGHT', () => step(1));
+    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => kb.on(`keydown-${k}`, () => this.detail && this.showTab(TABS[i].id)));
 
     this.layout();
     this.scale.on('resize', this.layout, this);
@@ -64,13 +91,15 @@ export class UIScene extends Phaser.Scene {
     frame.lineStyle(4, GOLD).strokeRoundedRect(12, 12, 126, 126, 10);
     frame.lineStyle(2, 0x8a6a1e).strokeRoundedRect(18, 18, 114, 114, 7);
     c.add(frame);
-    c.add(this.add.image(75, 78, 'portrait').setScale(7));
+    c.add(this.add.image(75, 80, 'portrait').setScale(9));
 
-    // 이름 + 체력
-    c.add(this.add.text(154, 12, '기사', { ...FONT, fontSize: '18px', color: '#ffe680', fontStyle: 'bold' }));
-    c.add(this.add.image(W - 96, 22, 'coin').setScale(3));
-    this.goldText = this.add.text(W - 82, 13, '', { ...FONT, fontSize: '16px', color: '#ffe680', fontStyle: 'bold' });
+    // 골드 + 가방 칸
+    c.add(this.add.image(164, 22, 'coin').setScale(3));
+    this.goldText = this.add.text(178, 12, '', { ...FONT, fontSize: '17px', color: '#ffe680', fontStyle: 'bold' });
     c.add(this.goldText);
+    c.add(this.add.image(290, 22, 'item-amulet').setScale(2));
+    this.bagText = this.add.text(304, 12, '', { ...FONT, fontSize: '17px', color: '#e8e2cf', fontStyle: 'bold' });
+    c.add(this.bagText);
 
     const hpBack = this.add.graphics();
     hpBack.fillStyle(0x000000, 0.6).fillRoundedRect(154, 40, 262, 26, 6);
@@ -120,6 +149,7 @@ export class UIScene extends Phaser.Scene {
     }
     this.hpText.setText(`${run.hp} / ${run.maxHp}`);
     this.goldText.setText(`${run.gold}`);
+    this.bagText.setText(`${run.items.length} / ${BAG_SIZE}`);
     if (this.detail) this.buildDetail();
   }
 
@@ -146,77 +176,186 @@ export class UIScene extends Phaser.Scene {
     }
   }
 
-  /** TAB 상세 창: 스탯 / 무기 / 전리품 */
+  private showTab(tab: Tab) {
+    this.tab = tab;
+    this.buildDetail();
+  }
+
+  /** TAB 상세 창: 위쪽 버튼으로 스탯 / 무기 / 스킬 / 전리품 중 하나만 보여준다. */
   private buildDetail() {
     this.detail?.destroy();
     const run = getRun(this.registry);
     const { width, height } = this.scale;
     const W = Math.min(760, width - 40);
-    const H = Math.min(470, height - 40);
-    const c = this.add.container((width - W) / 2, (height - H) / 2).setDepth(20);
+    const H = Math.min(500, height - 40);
+    const c = this.add.container(Math.round((width - W) / 2), Math.round((height - H) / 2)).setDepth(20);
     this.detail = c;
 
-    const dim = this.add.rectangle(-(width - W) / 2, -(height - H) / 2, width, height, 0x000000, 0.55).setOrigin(0);
-    c.add(dim);
+    c.add(this.add.rectangle(-c.x, -c.y, width, height, 0x000000, 0.55).setOrigin(0).setInteractive());
     const bg = this.add.graphics();
-    bg.fillStyle(PANEL, 0.96).fillRoundedRect(0, 0, W, H, 16);
+    bg.fillStyle(PANEL, 0.97).fillRoundedRect(0, 0, W, H, 16);
     bg.lineStyle(3, GOLD).strokeRoundedRect(0, 0, W, H, 16);
-    bg.lineStyle(1, 0x5a4a20).lineBetween(W * 0.42, 60, W * 0.42, H - 24);
+    bg.lineStyle(1, 0x5a4a20).lineBetween(20, 74, W - 20, 74);
     c.add(bg);
 
-    const title = (x: number, y: number, t: string) =>
-      c.add(this.add.text(x, y, t, { ...FONT, fontSize: '18px', color: '#ffe680', fontStyle: 'bold' }));
-    const line = (x: number, y: number, t: string, color = '#e8e2cf', size = 15) =>
-      c.add(this.add.text(x, y, t, { ...FONT, fontSize: `${size}px`, color, wordWrap: { width: W * 0.5 } }));
+    // 탭 버튼
+    const tabW = 120;
+    TABS.forEach((t, i) => {
+      const x = 20 + i * (tabW + 10);
+      const active = t.id === this.tab;
+      const btn = this.add.graphics();
+      if (active) btn.fillGradientStyle(0xfff3c4, 0xfff3c4, GOLD, GOLD, 1).fillRect(x, 20, tabW, 40);
+      else btn.fillStyle(0x2a2733).fillRect(x, 20, tabW, 40);
+      btn.lineStyle(2, active ? 0xffffff : 0x5a5560).strokeRect(x, 20, tabW, 40);
+      c.add(btn);
+      const label = this.add
+        .text(x + tabW / 2, 40, `${t.label}`, { ...FONT, fontSize: '17px', color: active ? '#2a1a0c' : '#e8e2cf', fontStyle: 'bold' })
+        .setOrigin(0.5);
+      c.add(label);
+      const hit = this.add.zone(x, 20, tabW, 40).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => this.showTab(t.id));
+      c.add(hit);
+    });
+    c.add(this.add.text(W - 20, 32, '←/→ 넘기기   TAB 닫기', { ...FONT, fontSize: '13px', color: '#9a9488' }).setOrigin(1, 0));
 
-    c.add(this.add.text(W / 2, 20, '기사 정보', { ...FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5, 0));
-    c.add(this.add.text(W - 16, 22, 'TAB 닫기', { ...FONT, fontSize: '13px', color: '#9a9488' }).setOrigin(1, 0));
+    const body = { c, W, H, top: 92 };
+    if (this.tab === 'stats') this.drawStats(body, run);
+    else if (this.tab === 'weapon') this.drawWeapon(body, run);
+    else if (this.tab === 'skills') this.drawSkills(body);
+    else this.drawItems(body, run);
+  }
 
-    // 왼쪽: 초상화 + 스탯
-    const lx = 24;
-    c.add(this.add.image(lx + 48, 110, 'portrait').setScale(5));
-    title(lx + 110, 70, '스탯');
-    const stats: [string, string][] = [
-      ['체력', `${run.hp} / ${run.maxHp}`],
-      ['공격력', `${swordDamage(run)}`],
-      ['이동 속도', `${SPEED}`],
-      ['골드', `${run.gold}`],
-      ['스테이지', `${this.registry.get('level') ?? 1}`],
+  private txt(c: Phaser.GameObjects.Container, x: number, y: number, t: string, color = '#e8e2cf', size = 15, wrap = 0, bold = false) {
+    const text = this.add.text(x, y, t, {
+      ...FONT,
+      fontSize: `${size}px`,
+      color,
+      fontStyle: bold ? 'bold' : 'normal',
+      wordWrap: wrap ? { width: wrap, useAdvancedWrap: true } : undefined,
+      lineSpacing: 4,
+    });
+    c.add(text);
+    return text;
+  }
+
+  private drawStats({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
+    const rows: [string, string, string][] = [
+      ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 보스에게 닿거나 구덩이에 빠지면 1 줄어든다.'],
+      ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. 검 공격력(${run.sword.atk}) × 2 + 1로 계산한다.`],
+      ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],
+      ['이동 속도', `${SPEED}`, '1초에 움직이는 거리(픽셀). 약 4칸.'],
+      ['점프 높이', '약 2칸', '언덕 한 칸은 걸어서는 못 오르고 점프해야 한다.'],
+      ['피격 무적', `${(INVULNERABLE_MS / 1000).toFixed(1)}초`, '한 대 맞은 뒤 다시 맞지 않는 시간. 깜빡이는 동안 안전하다.'],
+      ['골드', `${run.gold}`, '골드 방의 금화 무더기를 때리거나, 보스를 쓰러뜨리면 튀어나오는 금화를 주워 모은다.'],
+      ['전리품 칸', `${run.items.length} / ${BAG_SIZE}`, '가득 차면 더 주울 수 없다. 체력 물약은 칸을 쓰지 않는다.'],
+      ['스테이지', `${this.registry.get('level') ?? 1}`, '돌문을 지날 때마다 1씩 올라가고, 지형이 길고 험해진다.'],
     ];
-    stats.forEach(([k, v], i) => {
-      line(lx + 110, 100 + i * 24, k, '#9a9488');
-      line(lx + 200, 100 + i * 24, v, '#ffffff');
+    rows.forEach(([k, v, d], i) => {
+      const y = top + i * 44;
+      this.txt(c, 30, y, k, '#ffe680', 16, 0, true);
+      this.txt(c, 150, y, v, '#ffffff', 16, 0, true);
+      this.txt(c, 270, y + 1, d, '#9a9488', 13, W - 300);
+    });
+  }
+
+  private drawWeapon({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
+    const frame = this.add.graphics();
+    frame.fillStyle(0x2a2733).fillRoundedRect(30, top, 150, 150, 10);
+    frame.lineStyle(3, GOLD).strokeRoundedRect(30, top, 150, 150, 10);
+    c.add(frame);
+    c.add(this.add.image(105, top + 75, 'item-sword').setScale(9));
+
+    const x = 210;
+    this.txt(c, x, top, run.sword.name, '#ffffff', 24, 0, true);
+    this.txt(c, x, top + 38, SWORD_DESC[run.sword.name] ?? '', '#9a9488', 14, W - x - 30);
+    const info: [string, string][] = [
+      ['검 공격력', `${run.sword.atk}`],
+      ['한 방 피해', `${swordDamage(run)}`],
+      ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초에 1번`],
+      ['사거리', '앞쪽 약 1.5칸'],
+    ];
+    info.forEach(([k, v], i) => {
+      this.txt(c, x, top + 74 + i * 26, k, '#ffe680', 15, 0, true);
+      this.txt(c, x + 110, top + 74 + i * 26, v, '#ffffff', 15);
     });
 
-    title(lx, 240, '스킬');
+    // 검 등급표: 지금 검보다 좋은 검은 아직 모르는 것으로 표시
+    const y0 = top + 190;
+    this.txt(c, 30, y0, '검 등급', '#ffe680', 17, 0, true);
+    this.txt(c, 120, y0 + 2, '더 좋은 검은 검 방의 보스가 떨어뜨린다. 지금보다 약한 검을 주우면 자동으로 팔아 골드가 된다.', '#9a9488', 13, W - 150);
+    const all = [{ name: '나무 검', atk: 1 }, ...SWORDS];
+    all.forEach((sw, i) => {
+      const y = y0 + 46 + i * 28;
+      const known = sw.atk <= run.sword.atk;
+      const current = sw.name === run.sword.name;
+      this.txt(c, 40, y, current ? '▶' : '', '#ffe680', 15);
+      this.txt(c, 64, y, known ? sw.name : '???', current ? '#ffffff' : known ? '#c9c2b0' : '#5a5560', 15, 0, current);
+      this.txt(c, 260, y, known ? `공격력 ${sw.atk}` : '', '#9a9488', 14);
+    });
+  }
+
+  private drawSkills({ c, W, top }: Body) {
     SKILLS.forEach((sk, i) => {
-      const y = 272 + i * 52;
-      const icon = this.add.image(lx + 20, y + 16, sk.icon);
-      icon.setScale(32 / Math.max(icon.width, icon.height));
+      const y = top + i * 124;
+      const slot = this.add.graphics();
+      slot.fillStyle(0x2a2733).fillRoundedRect(30, y, 96, 96, 10);
+      slot.lineStyle(3, 0x9a9488).strokeRoundedRect(30, y, 96, 96, 10);
+      c.add(slot);
+      const icon = this.add.image(78, y + 48, sk.icon);
+      icon.setScale(64 / Math.max(icon.width, icon.height));
       c.add(icon);
-      line(lx + 46, y, `[${sk.key}] ${sk.name}`, '#ffffff');
-      line(lx + 46, y + 20, sk.desc, '#9a9488', 13);
+      const cap = this.add.graphics();
+      cap.fillGradientStyle(0xffffff, 0xffffff, 0xb9c0c9, 0xb9c0c9, 1).fillRect(150, y, 30, 30);
+      cap.lineStyle(2, 0x5a6270).strokeRect(150, y, 30, 30);
+      c.add(cap);
+      c.add(this.add.text(165, y + 15, sk.key, { ...FONT, fontSize: '17px', color: '#2a2f38', fontStyle: 'bold' }).setOrigin(0.5));
+      this.txt(c, 194, y + 2, sk.name, '#ffffff', 20, 0, true);
+      this.txt(c, W - 30, y + 6, `재사용 대기 ${sk.cooldown}초`, '#ffe680', 14).setOrigin(1, 0);
+      this.txt(c, 150, y + 40, sk.desc, '#c9c2b0', 14, W - 190);
+      this.txt(c, 150, y + 82, '아직 사용할 수 없음 (효과 준비 중)', '#7a7480', 12);
     });
+  }
 
-    // 오른쪽: 무기 + 전리품
-    const rx = W * 0.42 + 24;
-    title(rx, 70, '무기');
-    const sword = this.add.image(rx + 28, 124, 'item-sword').setScale(4);
-    c.add(sword);
-    line(rx + 64, 100, run.sword.name, '#ffffff', 17);
-    line(rx + 64, 124, `공격력 ${run.sword.atk}  (한 방 피해 ${swordDamage(run)})`, '#ffe680', 14);
-    line(rx + 64, 146, SWORD_DESC[run.sword.name] ?? '', '#9a9488', 13);
+  private drawItems({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
+    const size = 72;
+    const gap = 10;
+    const cols = 4;
+    this.txt(c, 30, top, `가방 ${run.items.length} / ${BAG_SIZE}`, '#ffe680', 17, 0, true);
+    this.selectedItem = Phaser.Math.Clamp(this.selectedItem, 0, Math.max(0, run.items.length - 1));
 
-    title(rx, 190, `전리품 (${run.items.length})`);
-    if (!run.items.length) line(rx, 222, '아직 없음. 전리품 방의 보스를 쓰러뜨려 보자.', '#9a9488', 14);
-    const maxRows = Math.floor((H - 240) / 44);
-    run.items.slice(0, maxRows).forEach((name, i) => {
-      const y = 222 + i * 44;
-      c.add(this.add.image(rx + 18, y + 16, ITEM_ICONS[name] ?? 'coin').setScale(3));
-      line(rx + 46, y, name, '#ffffff');
-      line(rx + 46, y + 19, ITEM_DESC[name] ?? '', '#9a9488', 13);
-    });
-    if (run.items.length > maxRows) line(rx, H - 30, `외 ${run.items.length - maxRows}개`, '#9a9488', 13);
+    for (let i = 0; i < BAG_SIZE; i++) {
+      const x = 30 + (i % cols) * (size + gap);
+      const y = top + 34 + Math.floor(i / cols) * (size + gap);
+      const name = run.items[i];
+      const selected = name !== undefined && i === this.selectedItem;
+      const slot = this.add.graphics();
+      slot.fillStyle(name ? 0x2a2733 : 0x1c1a22).fillRoundedRect(x, y, size, size, 8);
+      slot.lineStyle(selected ? 3 : 2, selected ? GOLD : 0x4a4652).strokeRoundedRect(x, y, size, size, 8);
+      c.add(slot);
+      if (!name) continue;
+      c.add(this.add.image(x + size / 2, y + size / 2, ITEM_ICONS[name] ?? 'coin').setScale(5));
+      const hit = this.add.zone(x, y, size, size).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        this.selectedItem = i;
+        this.buildDetail();
+      });
+      c.add(hit);
+    }
+
+    // 오른쪽: 고른 칸의 자세한 설명
+    const dx = 30 + cols * (size + gap) + 20;
+    const name = run.items[this.selectedItem];
+    if (!name) {
+      this.txt(c, dx, top + 40, '아직 전리품이 없다.', '#ffffff', 18, 0, true);
+      this.txt(c, dx, top + 76, '전리품 방의 보스(해골 기사)를 쓰러뜨리면 떨어뜨린다. 가까이 가서 H로 줍는다.', '#9a9488', 14, W - dx - 30);
+    } else {
+      c.add(this.add.image(dx + 40, top + 76, ITEM_ICONS[name] ?? 'coin').setScale(8));
+      this.txt(c, dx + 100, top + 50, name, '#ffffff', 22, 0, true);
+      this.txt(c, dx + 100, top + 84, `${this.selectedItem + 1}번 칸`, '#9a9488', 13);
+      this.txt(c, dx, top + 140, ITEM_DESC[name] ?? '', '#c9c2b0', 15, W - dx - 30);
+      this.txt(c, dx, top + 220, '효과는 성장 단계에서 붙을 예정이다.', '#7a7480', 12);
+    }
+    this.txt(c, 30, top + 34 + 3 * (size + gap) + 6, '칸을 눌러 자세히 보기 · 체력 물약은 줍는 즉시 마셔서 칸을 쓰지 않는다.', '#7a7480', 12);
   }
 
   private buildTouchButtons() {

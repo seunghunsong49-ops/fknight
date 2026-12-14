@@ -14,6 +14,9 @@ export interface RunState {
   items: string[];
 }
 
+/** 전리품 가방 칸 수 */
+export const BAG_SIZE = 12;
+
 export type RoomKind = 'loot' | 'sword' | 'gold';
 
 export const ROOM_NAMES: Record<RoomKind, string> = {
@@ -22,7 +25,7 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   gold: '골드 방',
 };
 
-const SWORDS: Sword[] = [
+export const SWORDS: Sword[] = [
   { name: '녹슨 검', atk: 2 },
   { name: '강철 검', atk: 4 },
   { name: '기사의 장검', atk: 6 },
@@ -50,7 +53,7 @@ export const ITEM_ICONS: Record<string, string> = {
 
 /** TAB 창에 보이는 설명. 효과는 성장 단계에서 붙인다. */
 export const ITEM_DESC: Record<string, string> = {
-  '체력 물약': '붉은 약초를 달인 물약. 체력을 회복한다.',
+  '체력 물약': '붉은 약초를 달인 물약. 줍는 즉시 마셔서 체력이 가득 찬다. 가방 칸을 쓰지 않는다.',
   '가죽 방패': '질긴 소가죽을 덧댄 방패. 받는 피해를 줄인다.',
   '행운의 부적': '푸른 보석이 박힌 부적. 골드를 더 많이 얻는다.',
   '강철 투구': '두꺼운 강철 투구. 최대 체력이 늘어난다.',
@@ -70,9 +73,27 @@ export const SWORD_DESC: Record<string, string> = {
 
 /** 스킬 3개. 효과는 다음 작업에서 붙인다. */
 export const SKILLS = [
-  { key: 'Q', name: '돌진 베기', icon: 'skill-dash', desc: '앞으로 빠르게 돌진하며 벤다.' },
-  { key: 'E', name: '방패 막기', icon: 'item-shield', desc: '잠시 모든 공격을 막는다.' },
-  { key: 'R', name: '회전 베기', icon: 'skill-whirl', desc: '몸을 돌려 주변을 모두 벤다.' },
+  {
+    key: 'Q',
+    name: '돌진 베기',
+    icon: 'skill-dash',
+    desc: '바라보는 방향으로 3칸가량 빠르게 돌진하며, 지나가는 길의 적을 모두 벤다. 구덩이를 건널 때도 쓸 수 있다.',
+    cooldown: 4,
+  },
+  {
+    key: 'E',
+    name: '방패 막기',
+    icon: 'item-shield',
+    desc: '1.5초 동안 방패를 들어 모든 공격을 막는다. 막는 동안에는 이동이 느려진다.',
+    cooldown: 8,
+  },
+  {
+    key: 'R',
+    name: '회전 베기',
+    icon: 'skill-whirl',
+    desc: '몸을 크게 돌려 주변의 적을 모두 벤다. 기본 공격의 3배 피해를 준다.',
+    cooldown: 12,
+  },
 ];
 
 /** 실제로 보스에게 들어가는 한 방 피해. */
@@ -93,7 +114,7 @@ export const dropIcon = (drop: Drop) => (drop.type === 'sword' ? 'item-sword' : 
 export const dropName = (drop: Drop) => (drop.type === 'sword' ? drop.sword.name : drop.name);
 
 /** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. */
-export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): string {
+export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string } {
   const run = { ...getRun(registry) };
   let message: string;
   if (drop.type === 'sword') {
@@ -106,12 +127,19 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): string
       run.gold += refund;
       message = `${found.name}... 지금 검이 더 좋다. 팔아서 +${refund} 골드`;
     }
+  } else if (drop.name === '체력 물약') {
+    // 체력 물약은 가방에 넣지 않고 그 자리에서 마신다.
+    const healed = run.maxHp - run.hp;
+    run.hp = run.maxHp;
+    message = healed > 0 ? `체력 물약을 마셨다! 체력 +${healed}` : '체력 물약을 마셨다! (이미 가득)';
+  } else if (run.items.length >= BAG_SIZE) {
+    return { ok: false, message: `가방이 가득 찼다 (${BAG_SIZE}/${BAG_SIZE})` };
   } else {
     run.items = [...run.items, drop.name];
-    message = `${drop.name} 획득!`;
+    message = `${drop.name} 획득! (${run.items.length}/${BAG_SIZE})`;
   }
   registry.set('run', run);
-  return message;
+  return { ok: true, message };
 }
 
 /** 런 상태 일부를 바꿔서 저장한다(UI가 바로 갱신됨). */

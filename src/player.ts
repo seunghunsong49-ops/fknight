@@ -5,8 +5,8 @@ import { getRun, updateRun } from './run';
 
 export const SPEED = 260;
 export const JUMP_VELOCITY = -620;
-const ATTACK_COOLDOWN = 320;
-const INVULNERABLE_MS = 1000;
+export const ATTACK_COOLDOWN = 320;
+export const INVULNERABLE_MS = 1000;
 
 /** 기사 스프라이트와 이동, 점프, 기본 공격, 피격. 스테이지와 방에서 같이 쓴다. */
 export class Player {
