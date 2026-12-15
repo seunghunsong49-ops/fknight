@@ -191,6 +191,9 @@ export class Monsters {
       m.setTint(0xff7070);
       this.scene.time.delayedCall(120, () => m.active && !m.getData('dead') && this.restoreTint(m));
       this.floatText(m.x, m.y - 50, `-${damage}`);
+      // 비격진천뢰: 맞힌 자리에서 확률로 폭발(폭발이 또 폭발하지는 않는다)
+      const bomb = effectsOf(run).bombChance;
+      if (bomb > 0 && !opts.explosion && Math.random() < bomb) this.explode(m.x, m.body.center.y);
       if (m.getData('hp') <= 0) {
         this.kill(m);
         continue;
@@ -203,6 +206,15 @@ export class Monsters {
       }
     }
     return any;
+  }
+
+  private explode(x: number, y: number) {
+    const scene = this.scene;
+    const boom = scene.add.circle(x, y, 34, 0xff9a3a, 0.9).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+    const core = scene.add.circle(x, y, 18, 0xfff1b0, 1).setDepth(7);
+    scene.tweens.add({ targets: [boom, core], scale: 3.4, alpha: 0, duration: 300, onComplete: () => (boom.destroy(), core.destroy()) });
+    scene.cameras.main.shake(110, 0.005);
+    scene.time.delayedCall(40, () => this.hit(new Phaser.Geom.Rectangle(x - 100, y - 100, 200, 200), new Set<object>(), 1, { explosion: true }));
   }
 
   /** 기절: 그 자리에서 멈추고(살짝 밀림) 머리 위에 별이 돈다. 준비 중이던 공격은 취소된다. */

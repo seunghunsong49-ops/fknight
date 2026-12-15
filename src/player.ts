@@ -22,6 +22,8 @@ const AWAKEN_FLASH = [0xffffff, 0x4cd964, 0x3b8cff, 0xb36bff];
 
 /** 공격 부가 효과 */
 export interface AttackOpts {
+  /** 비격진천뢰 폭발로 생긴 피해(다시 폭발하지 않음) */
+  explosion?: boolean;
   /** 적을 공중으로 띄운다(보스 제외) */
   launch?: boolean;
 }

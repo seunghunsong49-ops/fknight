@@ -208,6 +208,8 @@ export interface Effects {
   revive: boolean;
   /** 가방 속 무기들이 더해 주는 공격력 */
   atk: number;
+  /** 비격진천뢰: 맞힐 때 폭발할 확률 */
+  bombChance: number;
 }
 
 export const ITEM_EFFECT_TEXT: Record<string, string> = {
@@ -227,7 +229,7 @@ export const SWORD_EFFECT_TEXT: Record<string, string> = {
   '나무 검': '',
   '부러진 신념': '공격력 +2 · 신념의 목걸이와 합쳐진다',
   '비명의 단도': '공격력 +4 · 공격 속도 +45%',
-  '비격진천뢰': '공격력 +6 · 피해 +10%',
+  '비격진천뢰': '공격력 +6 · 피해 +10% · 맞힐 때 10% 확률로 폭발(주변 적에게도 피해)',
   '저격수의 활': '공격력 +7 · 공격 속도 +15% · 피해 +5%',
   '에테르': '공격력 +10 · 이동 속도 +10% · 스킬 재사용 -10%',
   '파천검도': '공격력 +11 · 피해 +15%',
@@ -240,7 +242,7 @@ Object.assign(ITEM_DESC, SWORD_DESC);
 Object.assign(ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT);
 
 export function effectsOf(run: RunState): Effects {
-  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, atk: 0 };
+  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, atk: 0, bombChance: 0 };
   for (const name of run.items) {
     switch (name) {
       case '신념의 목걸이': e.maxHp += 1; break;
@@ -260,7 +262,7 @@ export function effectsOf(run: RunState): Effects {
     if (w) e.atk += w.atk;
     switch (name) {
       case '비명의 단도': e.attackCd /= 1.45; break;
-      case '비격진천뢰': e.damage *= 1.1; break;
+      case '비격진천뢰': e.damage *= 1.1; e.bombChance = 0.1; break;
       case '저격수의 활': e.attackCd /= 1.15; e.damage *= 1.05; break;
       case '에테르': e.speed *= 1.1; e.skillCd *= 0.9; break;
       case '파천검도': e.damage *= 1.15; break;
