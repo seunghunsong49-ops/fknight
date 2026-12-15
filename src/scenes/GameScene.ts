@@ -75,6 +75,13 @@ export class GameScene extends Phaser.Scene {
     this.ghost = new GhostKnight(this, x, surfaceY(run.height), this.player);
   }
 
+  /** 체험 모드: 기사 바로 앞에 의문의 기사를 불러낸다. */
+  spawnGhostNearPlayer() {
+    if (this.ghost && !this.ghost.finished) return;
+    const knight = this.player.sprite;
+    this.ghost = new GhostKnight(this, knight.x + 160 * (knight.flipX ? -1 : 1), knight.body.bottom, this.player);
+  }
+
   /** 스테이지 끝에 돌문 3개를 세우고, 문 꼭대기 돌에 보상 그림을 박아 넣는다. */
   private placeRoomDoors(knight: Phaser.GameObjects.GameObject) {
     this.stage.exits.forEach((exit, i) => {

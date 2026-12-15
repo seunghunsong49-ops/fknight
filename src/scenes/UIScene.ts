@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
@@ -60,6 +61,7 @@ export class UIScene extends Phaser.Scene {
 
     this.buildHud();
     this.refresh();
+    if (import.meta.env.VITE_TEST === '1') buildTestPanel(this, () => this.gameplayScene());
     this.registry.events.on('changedata', this.refresh, this);
     this.registry.events.on('setdata', this.refresh, this);
 

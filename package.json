@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:playtest": "tsc && vite build -c vite.playtest.config.ts"
   },
   "dependencies": {
     "phaser": "^4.3.0"

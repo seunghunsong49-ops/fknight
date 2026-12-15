@@ -44,6 +44,10 @@ export class GhostKnight {
     this.prompt.setInteractive(new Phaser.Geom.Rectangle(-90, -22, 220, 44), Phaser.Geom.Rectangle.Contains).on('pointerdown', () => this.offer());
   }
 
+  get finished() {
+    return this.done;
+  }
+
   private get near() {
     const p = this.player.center;
     return Phaser.Math.Distance.Between(this.x, this.sprite.y, p.x, p.y) < NEAR;
