@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, SWORD_GRIP, knightKey, swordKey } from './art';
 import { touch } from './input';
-import { MAX_AWAKEN, SKILLS, SWORD_AURA_KILLS, SWORD_AURA_MS, getRun, updateRun } from './run';
+import { MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
 
 export const SPEED = 260;
 export const JUMP_VELOCITY = -620;
@@ -20,6 +20,29 @@ const clock = () => performance.now();
 /** 각성 섬광 색(단계별): 초록, 파랑, 보라 */
 const AWAKEN_FLASH = [0xffffff, 0x4cd964, 0x3b8cff, 0xb36bff];
 
+/** 공격 부가 효과 */
+export interface AttackOpts {
+  /** 적을 공중으로 띄운다(보스 제외) */
+  launch?: boolean;
+}
+
+/** 날아가는 공격(검기, 금빛 검, 에너지파, 파동) 설정 */
+interface ProjOpts {
+  obj: Phaser.GameObjects.Image;
+  vx: number;
+  vy?: number;
+  life: number;
+  mult: number;
+  /** 1초에 커지는 배율(지면 파동) */
+  grow?: number;
+  /** 잔상 색 */
+  trail?: number;
+  /** 판정 상자를 그림보다 줄이는 비율 */
+  shrink?: number;
+  /** 빛나게 더해 그리기(기본 켬). 금빛 검처럼 색이 살아야 하면 끈다 */
+  glow?: boolean;
+}
+
 /** 기사 스프라이트와 이동, 점프, 기본 공격, 피격. 스테이지와 방에서 같이 쓴다. */
 export class Player {
   readonly sprite: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
@@ -37,7 +60,7 @@ export class Player {
   }
   /** 공격 판정이 날 때 불린다. 맞은 대상 처리는 각 장면이 한다. */
   /** mult: 피해 배율(스킬) */
-  onAttack?: (hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult?: number) => void;
+  onAttack?: (hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult?: number, opts?: AttackOpts) => void;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
@@ -144,6 +167,7 @@ export class Player {
   private dashSpeed = DASH_SPEED;
   /** 돌진 베기 중이면 지나가는 적을 벤다 */
   private dashHits?: Set<object>;
+  private dashMult = 2;
 
   get dashing() {
     return this.scene.time.now < this.dashUntil;
@@ -153,13 +177,14 @@ export class Player {
     const now = this.scene.time.now;
     const body = this.sprite.body;
     const inAir = !(body.blocked.down || body.touching.down);
-    if (this.dead || this.stunned || this.dashing || now < this.nextDash || (inAir && this.airDashUsed)) return;
+    if (this.dead || this.stunned || this.plunge || this.dashing || now < this.nextDash || (inAir && this.airDashUsed)) return;
     if (inAir) this.airDashUsed = true;
     this.nextDash = now + DASH_COOLDOWN;
     this.startDash(DASH_SPEED, DASH_MS);
   }
 
-  private startDash(speed: number, ms: number, hits?: Set<object>) {
+  private startDash(speed: number, ms: number, hits?: Set<object>, mult = 2) {
+    this.dashMult = mult;
     const now = this.scene.time.now;
     this.dashDir = this.facing;
     this.dashSpeed = speed;
@@ -203,18 +228,210 @@ export class Player {
   }
 
   useSkill(key: string) {
-    if (this.dead || this.stunned) return;
-    const skill = SKILLS.find((s) => s.key === key);
+    if (this.dead || this.stunned || this.plunge || this.dashing) return;
+    const skill = skillsFor(this.tier).find((s) => s.key === key);
     if (!skill) return;
     const cds = { ...((this.scene.registry.get('skillCd') as Record<string, number> | undefined) ?? {}) };
     const left = (cds[key] ?? 0) - clock();
     if (left > 0) return this.hint(`${skill.name}: ${Math.ceil(left / 1000)}초 뒤에 쓸 수 있다`, '#bfc7d5');
     cds[key] = clock() + skill.cooldown * 1000;
     this.scene.registry.set('skillCd', cds);
-    if (key === 'U') this.dashSlash();
-    else if (key === 'I') this.raiseShield();
-    else this.spinSlash();
+    const table: Record<string, () => void>[] = [
+      { U: () => this.dashSlash(), I: () => this.raiseShield(), O: () => this.spinSlash() },
+      { U: () => this.silverWave(), I: () => this.plungeSlam(), O: () => this.thrustDash() },
+      { U: () => this.goldenSwords(), I: () => this.launchSlash(), O: () => this.blinkSlash() },
+      { U: () => this.duskOrb(), I: () => this.groundWave(), O: () => this.flurry() },
+    ];
+    (table[this.tier] ?? table[0])[key]?.();
   }
+
+  // ===== 은빛 기사 =====
+
+  /** U 백은 검기: 크고 흰 검기. 사거리는 약간 짧다. */
+  private silverWave() {
+    const dir = this.facing;
+    this.animateSword(-80, 100, 160);
+    const { gripY } = this.swordReach();
+    const wave = this.scene.add.image(this.sprite.x + dir * 50, this.sprite.y + gripY - 4, 'sword-wave').setScale(10).setFlipX(dir < 0);
+    this.projectile({ obj: wave, vx: dir * 950, life: 330, mult: 2.5, trail: 0xffffff });
+  }
+
+  /** I 낙하 베기: 높이 뛰었다가 검을 아래로 내리꽂는다. */
+  private plunge?: { phase: 'up' | 'down'; until: number };
+  private plungeSlam() {
+    const now = this.scene.time.now;
+    this.plunge = { phase: 'up', until: now + 260 };
+    this.sprite.body.setVelocity(0, -720);
+    this.invulnerableUntil = Math.max(this.invulnerableUntil, now + 1500);
+    this.animateSword(-80, 180, 250, 2000);
+  }
+  private plungeImpact() {
+    const scene = this.scene;
+    const { reach } = this.swordReach();
+    const x = this.sprite.x;
+    const y = this.sprite.body.bottom;
+    this.plunge = undefined;
+    this.invulnerableUntil = scene.time.now + 150;
+    this.swordAnim.start = -9999;
+    scene.cameras.main.shake(220, 0.012);
+    const w = reach * 1.6;
+    const ring = scene.add.ellipse(x, y, 40, 16, 0xffffff, 0.8).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: ring, scaleX: (w * 2) / 40, scaleY: 3, alpha: 0, duration: 350, onComplete: () => ring.destroy() });
+    for (let i = 0; i < 14; i++) {
+      const d = scene.add.rectangle(x + Phaser.Math.Between(-30, 30), y - 4, 8, 8, i % 2 ? 0xffffff : 0xa7b2bf).setDepth(6);
+      scene.tweens.add({ targets: d, x: d.x + Phaser.Math.Between(-w, w), y: d.y - Phaser.Math.Between(30, 110), alpha: 0, duration: 450, onComplete: () => d.destroy() });
+    }
+    this.onAttack?.(new Phaser.Geom.Rectangle(x - w, y - 140, w * 2, 160), new Set(), 3);
+  }
+
+  /** O 돌진 찌르기: 검을 앞으로 겨누고 길게 돌진. */
+  private thrustDash() {
+    this.animateSword(90, 90, 0, 380);
+    this.startDash(820, 380, new Set(), 2.5);
+  }
+
+  // ===== 황금 성기사 =====
+
+  /** U 황금 검진: 금빛 검 4자루가 몸 주위에 차례로 나타났다가 하나씩 날아간다. */
+  private goldenSwords() {
+    const scene = this.scene;
+    const spots = [
+      [-50, -90],
+      [-10, -120],
+      [35, -100],
+      [-70, -40],
+    ];
+    const swords: { img: Phaser.GameObjects.Image; ox: number; oy: number }[] = [];
+    const follow = () => {
+      for (const s of swords) if (s.img.active && s.img.getData('waiting')) s.img.setPosition(this.sprite.x + s.ox * this.facing, this.sprite.y + s.oy);
+    };
+    scene.events.on('update', follow);
+    spots.forEach(([ox, oy], i) => {
+      scene.time.delayedCall(i * 120, () => {
+        const img = scene.add.image(this.sprite.x + ox * this.facing, this.sprite.y + oy, 'gold-sword').setScale(4).setAngle(-90).setDepth(7).setData('waiting', true);
+        const flash = scene.add.circle(img.x, img.y, 26, 0xffe27a, 0.8).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+        scene.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 250, onComplete: () => flash.destroy() });
+        scene.tweens.add({ targets: img, scale: { from: 1, to: 4 }, duration: 120 });
+        swords.push({ img, ox, oy });
+      });
+    });
+    spots.forEach((_, i) => {
+      scene.time.delayedCall(4 * 120 + 150 + i * 110, () => {
+        const s = swords[i];
+        if (!s?.img.active) return;
+        const dir = this.facing;
+        s.img.setData('waiting', false);
+        // 몸 높이로 내려와 칼끝을 앞으로 돌린 뒤 날아간다
+        const ty = this.center.y + (i - 1.5) * 14;
+        this.scene.tweens.add({
+          targets: s.img,
+          y: ty,
+          x: this.sprite.x + dir * 30,
+          angle: dir > 0 ? 0 : 180,
+          duration: 90,
+          onComplete: () => {
+            s.img.setAngle(0).setFlipX(dir < 0);
+            this.projectile({ obj: s.img, vx: dir * 1150, life: 650, mult: 1.5, trail: 0xffe27a, shrink: 1, glow: false });
+          },
+        });
+        if (i === spots.length - 1) scene.events.off('update', follow);
+      });
+    });
+    scene.events.once('shutdown', () => scene.events.off('update', follow));
+  }
+
+  /** I 올려 베기: 아래에서 위로 휘둘러 적을 띄운다(보스 제외). */
+  private launchSlash() {
+    const dir = this.facing;
+    const { reach, blade, gripY } = this.swordReach();
+    this.animateSword(170, -30, 200);
+    const sx = this.sprite.x + dir * reach * 0.6;
+    const slash = this.scene.add.image(sx, this.sprite.y + gripY - blade * 0.4, 'slash').setScale(blade / 10).setAngle(-90 * dir).setTint(0xffe27a).setDepth(6);
+    this.scene.tweens.add({ targets: slash, y: slash.y - 50, alpha: 0, duration: 260, onComplete: () => slash.destroy() });
+    const x0 = this.sprite.x;
+    this.onAttack?.(new Phaser.Geom.Rectangle(dir > 0 ? x0 : x0 - reach, this.sprite.y + gripY - blade * 1.4, reach, blade * 2), new Set(), 2, { launch: true });
+  }
+
+  /** O 섬광 이동: 앞으로 순간이동하고 지나간 자리에 검자국을 남긴다. 검자국은 잠시 뒤 터진다. */
+  private blinkSlash() {
+    const scene = this.scene;
+    const dir = this.facing;
+    const k = this.sprite;
+    const from = k.x;
+    const bounds = scene.physics.world.bounds;
+    const to = Phaser.Math.Clamp(from + dir * 300, bounds.x + 30, bounds.right - 30);
+    const y = k.y;
+    // 출발 자리의 잔상
+    const ghost = scene.add.image(from, y, k.texture.key).setScale(k.scaleX).setFlipX(k.flipX).setTint(0xffe27a).setAlpha(0.7).setDepth(4);
+    scene.tweens.add({ targets: ghost, alpha: 0, duration: 300, onComplete: () => ghost.destroy() });
+    k.setX(to);
+    k.body.reset(to, y);
+    this.invulnerableUntil = Math.max(this.invulnerableUntil, scene.time.now + 350);
+    const line = scene.add.rectangle((from + to) / 2, y, Math.abs(to - from), 6, 0xffe27a, 0.9).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: line, scaleY: 0.2, alpha: 0, duration: 250, onComplete: () => line.destroy() });
+    // 검자국
+    const marks: Phaser.GameObjects.Image[] = [];
+    for (let i = 0; i < 5; i++) {
+      const mx = from + ((to - from) * (i + 0.5)) / 5;
+      const m = scene.add
+        .image(mx, y + Phaser.Math.Between(-40, 30), 'slash')
+        .setScale(4)
+        .setAngle(Phaser.Math.Between(-60, 60))
+        .setTint(0xffe27a)
+        .setDepth(6)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      marks.push(m);
+    }
+    scene.time.delayedCall(260, () => {
+      for (const m of marks) scene.tweens.add({ targets: m, scale: 7, alpha: 0, duration: 220, onComplete: () => m.destroy() });
+      const left = Math.min(from, to);
+      this.onAttack?.(new Phaser.Geom.Rectangle(left - 20, y - 90, Math.abs(to - from) + 40, 160), new Set(), 2.5);
+    });
+  }
+
+  // ===== 황혼의 기사 =====
+
+  /** U 황혼 파동: 앞으로 에너지파를 날린다. */
+  private duskOrb() {
+    const dir = this.facing;
+    this.animateSword(-80, 100, 160);
+    const orb = this.scene.add.image(this.sprite.x + dir * 60, this.center.y - 6, 'energy-orb').setScale(7);
+    this.scene.tweens.add({ targets: orb, angle: 360, duration: 400, repeat: -1 });
+    this.projectile({ obj: orb, vx: dir * 1000, life: 900, mult: 3, trail: 0xb36bff });
+    this.scene.cameras.main.shake(100, 0.003);
+  }
+
+  /** I 대지 가르기: 땅을 찍어 앞으로 파동을 보낸다. 나아갈수록 커진다. */
+  private groundWave() {
+    const dir = this.facing;
+    this.animateSword(-80, 150, 160, 120);
+    this.scene.cameras.main.shake(180, 0.008);
+    const ground = this.sprite.body.bottom;
+    const wave = this.scene.add.image(this.sprite.x + dir * 50, ground, 'shockwave').setOrigin(0.5, 1).setScale(3).setFlipX(dir < 0);
+    this.projectile({ obj: wave, vx: dir * 650, life: 850, mult: 2.5, grow: 1.4, trail: 0xb36bff, shrink: 0.9 });
+  }
+
+  /** O 난도질: 허공을 마구 가르고, 그 궤적이 검기 10개가 되어 앞으로 쏟아진다. */
+  private flurry() {
+    const scene = this.scene;
+    for (let i = 0; i < 10; i++) {
+      scene.time.delayedCall(i * 60, () => {
+        if (this.dead) return;
+        const dir = this.facing;
+        this.animateSword(i % 2 ? 120 : -80, i % 2 ? -80 : 120, 55, 10);
+        const ox = this.sprite.x + dir * Phaser.Math.Between(40, 90);
+        const oy = this.center.y + Phaser.Math.Between(-60, 50);
+        const angle = Phaser.Math.Between(-25, 25);
+        const cut = scene.add.image(ox, oy, 'slash').setScale(4).setAngle(angle).setFlipX(dir < 0).setTint(0xd9b3ff).setDepth(6);
+        scene.tweens.add({ targets: cut, alpha: 0, duration: 140, onComplete: () => cut.destroy() });
+        const wave = scene.add.image(ox, oy, 'sword-wave').setScale(5).setFlipX(dir < 0).setAngle(angle * 0.4).setTint(0xe6d0ff);
+        const rad = Phaser.Math.DegToRad(angle * 0.4);
+        this.projectile({ obj: wave, vx: dir * 1050 * Math.cos(rad), vy: 1050 * Math.sin(rad) * dir, life: 520, mult: 1, trail: 0xb36bff });
+      });
+    }
+  }
+
+  // ===== 견습 기사 =====
 
   /** U 돌진 베기: 3칸가량 돌진하며 지나가는 적을 모두 벤다(2배 피해). */
   private dashSlash() {
@@ -265,7 +482,7 @@ export class Player {
   releaseSwordAura() {
     if (this.dead || this.stunned || this.swordAuraActive) return;
     const run = getRun(this.scene.registry);
-    if (run.awaken < MAX_AWAKEN) return this.hint('검기는 최종 각성(성광 기사)에서만 쓸 수 있다', '#bfc7d5');
+    if (run.awaken < MAX_AWAKEN) return this.hint('검기는 최종 각성(황혼의 기사)에서만 쓸 수 있다', '#bfc7d5');
     const kills = run.kills ?? 0;
     if (kills < SWORD_AURA_KILLS) return this.hint(`검기: 적 처치 ${kills} / ${SWORD_AURA_KILLS}`, '#9fe8ff');
 
@@ -322,34 +539,52 @@ export class Player {
 
   /** 검기: 바라보는 방향으로 빛의 칼날이 날아가며 닿는 적을 모두 벤다. */
   private fireSwordWave(dir: number) {
-    const scene = this.scene;
     const { x, y } = this.center;
-    const wave = scene.add.image(x + dir * 40, y - 6, 'sword-wave').setScale(6).setFlipX(dir < 0).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+    const wave = this.scene.add.image(x + dir * 40, y - 6, 'sword-wave').setScale(6).setFlipX(dir < 0);
+    this.projectile({ obj: wave, vx: dir * 1100, life: 520, mult: 1, trail: 0xffffff });
+  }
+
+  /** 날아가는 공격 하나: 매 프레임 움직이며 닿는 적을 한 번씩 벤다(관통). */
+  private projectile(o: ProjOpts) {
+    const scene = this.scene;
+    const obj = o.obj.setDepth(7).setBlendMode(o.glow === false ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
     const hitSet = new Set<object>();
-    const SPEED_PX = 1100;
-    const LIFE = 520;
     const born = scene.time.now;
     const step = (_t: number, delta: number) => {
-      if (!wave.active) return;
-      wave.x += (dir * SPEED_PX * delta) / 1000;
+      if (!obj.active) return scene.events.off('update', step);
+      const dt = delta / 1000;
+      obj.x += o.vx * dt;
+      obj.y += (o.vy ?? 0) * dt;
+      if (o.grow) obj.setScale(obj.scaleX * (1 + o.grow * dt), obj.scaleY * (1 + o.grow * dt));
       const age = scene.time.now - born;
-      wave.setAlpha(1 - age / LIFE);
-      // 잔상
-      if (Math.random() < 0.6) {
-        const ghost = scene.add.image(wave.x, wave.y, 'sword-wave').setScale(6).setFlipX(dir < 0).setDepth(6).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
+      obj.setAlpha(Math.min(1, 1.6 * (1 - age / o.life)));
+      if (o.trail !== undefined && Math.random() < 0.6) {
+        const ghost = scene.add
+          .image(obj.x, obj.y, obj.texture.key)
+          .setScale(obj.scaleX, obj.scaleY)
+          .setOrigin(obj.originX, obj.originY)
+          .setFlipX(obj.flipX)
+          .setAngle(obj.angle)
+          .setDepth(6)
+          .setAlpha(0.35)
+          .setTint(o.trail)
+          .setBlendMode(Phaser.BlendModes.ADD);
         scene.tweens.add({ targets: ghost, alpha: 0, duration: 160, onComplete: () => ghost.destroy() });
       }
-      this.onAttack?.(new Phaser.Geom.Rectangle(wave.x - 35, wave.y - 50, 70, 100), hitSet);
-      if (age >= LIFE) {
+      const b = obj.getBounds();
+      const k = o.shrink ?? 0.8;
+      this.onAttack?.(new Phaser.Geom.Rectangle(b.centerX - (b.width * k) / 2, b.centerY - (b.height * k) / 2, b.width * k, b.height * k), hitSet, o.mult);
+      if (age >= o.life) {
         scene.events.off('update', step);
-        wave.destroy();
+        obj.destroy();
       }
     };
     scene.events.on('update', step);
     scene.events.once('shutdown', () => scene.events.off('update', step));
   }
 
-  /** 각성 단계에 맞춰 외형을 바꾼다. 성광 기사(3단계)는 몸 주위에 은은한 빛. */
+
+  /** 각성 단계에 맞춰 외형을 바꾼다. 황혼의 기사(3단계)는 몸 주위에 은은한 빛. */
   refreshLook() {
     this.tier = getRun(this.scene.registry).awaken;
     this.sprite.setTexture(knightKey('stand', this.tier));
@@ -449,7 +684,7 @@ export class Player {
 
   attack() {
     const now = this.scene.time.now;
-    if (this.dead || this.stunned || now < this.nextAttack) return;
+    if (this.dead || this.stunned || this.plunge || now < this.nextAttack) return;
     this.nextAttack = now + ATTACK_COOLDOWN;
 
     const dir = this.facing;
@@ -560,13 +795,20 @@ export class Player {
       this.airDashUsed = false;
     }
 
-    if (this.dashUntil) {
+    if (this.plunge) {
+      // 낙하 베기: 오르다가 곧장 내리꽂는다
+      body.setVelocityX(0);
+      if (this.plunge.phase === 'up' && (body.velocity.y >= 0 || now >= this.plunge.until)) {
+        this.plunge.phase = 'down';
+        body.setVelocityY(1500);
+      } else if (this.plunge.phase === 'down' && onGround) this.plungeImpact();
+    } else if (this.dashUntil) {
       // 대쉬 중: 정해진 방향으로 곧게 나아간다
       body.setVelocity(this.dashDir * this.dashSpeed, 0);
       if (this.dashHits) {
         const { reach, gripY, blade } = this.swordReach();
         const hb = new Phaser.Geom.Rectangle(knight.x - reach, knight.y + gripY - blade, reach * 2, blade * 1.6);
-        this.onAttack?.(hb, this.dashHits, 2);
+        this.onAttack?.(hb, this.dashHits, this.dashMult);
       }
       if (now >= this.dashUntil) this.endDash();
     } else if (this.stunned) {

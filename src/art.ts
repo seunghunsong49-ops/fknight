@@ -148,7 +148,7 @@ export const AWAKENINGS: Awakening[] = [
     front: [...HORNS, PAULDRON_BIG, GREAT_BLADE, GREAT_GUARD],
   },
   {
-    name: '성광 기사',
+    name: '황혼의 기사',
     colors: {
       S: 0xffffff, s: 0xd6e8ff, d: 0x86a8d8, R: 0x5fd0ff, r: 0x2a80c4, B: 0xf4f4f4, b: 0xb8c4d8,
       Y: 0xffd84a, y: 0xc9a030, P: 0x9fe0ff, C: 0xf4f0e0, c: 0xc9b26a, O: 0xfff07a,
@@ -528,6 +528,18 @@ export function createItemIcons(scene: Phaser.Scene) {
 
 /** HUD 초상화: 정면에서 본 기사 투구(16x16). */
 export function createSkillIcons(scene: Phaser.Scene) {
+  // 금빛 검(날아가는 칼, 칼끝이 오른쪽) 14x5
+  paint(scene, 'gold-sword', ['.K.........KK.', 'KHKKKKKKKKKOOK', 'KHYOOOOOOOOOOK', 'KHKKKKKKKKKOOK', '.K.........KK.'], { O: 0xffe27a, Y: 0xc0922a, H: 0x6e4a28 });
+  // 에너지 구슬(황혼 파동) 9x9
+  paint(scene, 'energy-orb', ['...MMM...', '.MMmmmMM.', '.MmWWWmM.', 'MmWWWWWmM', 'MmWWWWWmM', 'MmWWWWWmM', '.MmWWWmM.', '.MMmmmMM.', '...MMM...'], { M: 0x7a3cc4, m: 0xc89bff, W: 0xffffff });
+  // 지면 파동 8x14 (아래가 바닥)
+  paint(scene, 'shockwave', ['...M....', '..MmM...', '..MmM...', '.MmWmM..', '.MmWmM..', '.MmWWmM.', 'MmWWWmM.', 'MmWWWWmM', 'MmWWWWmM', 'MmWWWWmM', 'MmWWWWWm', 'MmWWWWWm', 'mWWWWWWm', 'mmmmmmmm'], { M: 0x7a3cc4, m: 0xc89bff, W: 0xf4e8ff });
+  // 아이콘: 내려찍기, 올려베기, 순간이동, 땅 가르기, 난도질 (12x12)
+  paint(scene, 'skill-slam', ['.....KK.....', '....KYYK....', '.....KK.....', '.....KW.....', '.....KW.....', '.....KW.....', '.....KW.....', '.....KW.....', 'P....KW....P', '.P...KW...P.', '..P..KK..P..', 'GGGGGGGGGGGG'], { G: 0x8d877d });
+  paint(scene, 'skill-up', ['.....KK.....', '....KWWK....', '....KWsK....', '.....KW.....', '..P..KW..P..', '.P...KW...P.', 'P....KW....P', '.....KW.....', '....KYYK....', '.....KK.....', '.....KHK....', '.....KK.....'], { Y: 0xffe27a });
+  paint(scene, 'skill-blink', ['............', '.Y..........', '..Y.....KK..', '...Y...KWWK.', 'YY..Y..KWsK.', '..YY.Y.KWK..', 'Y...YY.KWK..', '.YY..Y.KWK..', '...Y...KYK..', '..Y.....KK..', '.Y..........', '............'], { Y: 0xffe27a });
+  paint(scene, 'skill-quake', ['.....K......', '.....KW.....', '.....KW...m.', '.....KW..mM.', '.....KW..mM.', '.....KW.mMMm', '.....KWmMMMm', '....KYYmMWMm', '.....KKmMWMm', 'mmmmmmmmmmmm', 'GGGGGGGGGGGG', 'gGgGgGgGgGgG'], { m: 0xc89bff, M: 0x7a3cc4, W: 0xf4e8ff });
+  paint(scene, 'skill-flurry', ['M.....m....M', '.M...m....M.', '..m.m....m..', '...M....m...', '..m.M..m...M', '.m...Mm...M.', 'm....mM..M..', '....m..MM...', '...m...mM...', '..m...m..M..', '.M...M....M.', 'M...M......M'], { M: 0xc89bff, m: 0xffffff });
   // 회전 베기 아이콘(12x12)
   paint(scene, 'skill-whirl', [
     '...PPPPP....',

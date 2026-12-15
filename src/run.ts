@@ -107,30 +107,41 @@ export const SWORD_DESC: Record<string, string> = {
   '용살자의 대검': '전설 속 용을 베었다는 거대한 검.',
 };
 
-/** 스킬 3개(U, I, O). */
-export const SKILLS = [
-  {
-    key: 'U',
-    name: '돌진 베기',
-    icon: 'skill-dash',
-    desc: '바라보는 방향으로 3칸가량 빠르게 돌진하며, 지나가는 길의 적을 모두 벤다(기본 공격의 2배 피해). 돌진하는 동안은 맞지 않는다.',
-    cooldown: 4,
-  },
-  {
-    key: 'I',
-    name: '방패 막기',
-    icon: 'item-shield',
-    desc: '1.5초 동안 방패를 들어 모든 공격을 막는다. 막는 동안에는 이동이 느려진다.',
-    cooldown: 8,
-  },
-  {
-    key: 'O',
-    name: '회전 베기',
-    icon: 'skill-whirl',
-    desc: '몸을 크게 돌려 주변의 적을 모두 벤다. 기본 공격의 3배 피해를 준다.',
-    cooldown: 12,
-  },
+export interface Skill {
+  key: 'U' | 'I' | 'O';
+  name: string;
+  icon: string;
+  desc: string;
+  cooldown: number;
+}
+
+/** 각성 단계마다 스킬 3개(U, I, O)가 완전히 바뀐다. */
+export const SKILL_SETS: Skill[][] = [
+  [
+    { key: 'U', name: '돌진 베기', icon: 'skill-dash', cooldown: 4, desc: '3칸가량 빠르게 돌진하며 지나가는 길의 적을 모두 벤다(2배 피해). 돌진하는 동안은 맞지 않는다.' },
+    { key: 'I', name: '방패 막기', icon: 'item-shield', cooldown: 8, desc: '1.5초 동안 방패를 들어 앞에서 오는 공격을 모두 막는다. 막는 동안에는 느려진다.' },
+    { key: 'O', name: '회전 베기', icon: 'skill-whirl', cooldown: 12, desc: '검을 한 바퀴 크게 돌려 주변의 적을 모두 벤다(3배 피해).' },
+  ],
+  [
+    { key: 'U', name: '백은 검기', icon: 'sword-wave', cooldown: 4, desc: '크고 흰 검기를 앞으로 날린다. 사거리는 약간 짧지만 닿는 적을 모두 벤다(2.5배 피해).' },
+    { key: 'I', name: '낙하 베기', icon: 'skill-slam', cooldown: 7, desc: '높이 뛰어올랐다가 검을 아래로 내리꽂는다. 떨어진 자리 주변의 적을 모두 벤다(3배 피해). 내리찍는 동안은 맞지 않는다.' },
+    { key: 'O', name: '돌진 찌르기', icon: 'skill-dash', cooldown: 6, desc: '검을 앞으로 겨누고 길게 돌진하며 지나가는 적을 모두 꿰뚫는다(2.5배 피해).' },
+  ],
+  [
+    { key: 'U', name: '황금 검진', icon: 'gold-sword', cooldown: 6, desc: '금빛 검 4자루가 몸 주위에 차례로 나타났다가 바라보는 방향으로 하나씩 날아간다(자루마다 1.5배 피해, 관통).' },
+    { key: 'I', name: '올려 베기', icon: 'skill-up', cooldown: 6, desc: '검을 아래에서 위로 휘둘러 앞의 적을 공중으로 띄운다(2배 피해). 보스는 띄워지지 않는다.' },
+    { key: 'O', name: '섬광 이동', icon: 'skill-blink', cooldown: 7, desc: '앞으로 순간이동하며 지나간 자리에 검자국을 남긴다. 잠시 뒤 검자국이 터지며 그 자리의 적을 벤다(2.5배 피해).' },
+  ],
+  [
+    { key: 'U', name: '황혼 파동', icon: 'energy-orb', cooldown: 5, desc: '앞으로 에너지파를 날린다. 멀리까지 날아가며 닿는 적을 모두 꿰뚫는다(3배 피해).' },
+    { key: 'I', name: '대지 가르기', icon: 'skill-quake', cooldown: 7, desc: '검으로 땅을 내리찍어 앞으로 파동을 보낸다. 파동은 나아갈수록 커진다(2.5배 피해).' },
+    { key: 'O', name: '난도질', icon: 'skill-flurry', cooldown: 12, desc: '허공을 무차별로 갈라, 그 궤적이 검기 10개가 되어 앞으로 쏟아진다(검기마다 1배 피해).' },
+  ],
 ];
+
+export const skillsFor = (tier: number) => SKILL_SETS[tier] ?? SKILL_SETS[0];
+/** 예전 이름: 견습 기사의 스킬 */
+export const SKILLS = SKILL_SETS[0];
 
 /** 실제로 보스에게 들어가는 한 방 피해. */
 /** 각성 단계별 피해 배율과 단계마다 늘어나는 최대 체력 */

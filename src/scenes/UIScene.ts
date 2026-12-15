@@ -3,7 +3,7 @@ import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, SWORDS, SWORD_DESC, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -39,7 +39,7 @@ export class UIScene extends Phaser.Scene {
   private bagText!: Phaser.GameObjects.Text;
   private essenceText!: Phaser.GameObjects.Text;
   private auraSlot!: Phaser.GameObjects.Graphics;
-  private cdSlots: { key: string; x: number; y: number; total: number; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text }[] = [];
+  private cdSlots: { key: string; x: number; y: number; total: number; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image }[] = [];
   private auraIcon!: Phaser.GameObjects.Image;
   private auraText!: Phaser.GameObjects.Text;
   private portrait!: Phaser.GameObjects.Image;
@@ -146,7 +146,7 @@ export class UIScene extends Phaser.Scene {
       const cdText = this.add.text(x + 31, y + 28, '', { ...FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setShadow(2, 2, '#000', 0);
       c.add(cd);
       c.add(cdText);
-      this.cdSlots.push({ key: skill.key, x, y, total: skill.cooldown * 1000, g: cd, t: cdText });
+      this.cdSlots.push({ key: skill.key, x, y, total: skill.cooldown * 1000, g: cd, t: cdText, icon });
     });
 
     // 4번째 칸: 검기(S). 최종 각성 전에는 잠겨 있고, 적 처치 수만큼 아래에서부터 차오른다.
@@ -186,6 +186,14 @@ export class UIScene extends Phaser.Scene {
     this.bagText.setText(`${run.items.length} / ${BAG_SIZE}`);
     this.essenceText.setText(run.awaken >= MAX_AWAKEN ? `${run.essence}` : `${run.essence} / ${ESSENCE_FOR_AWAKEN[run.awaken + 1]}`);
     this.portrait.setTexture(portraitKey(run.awaken));
+    // 스킬 칸: 각성 단계의 스킬로 그림과 쿨타임을 바꾼다
+    const set = skillsFor(run.awaken);
+    this.cdSlots.forEach((slot, i) => {
+      const sk = set[i];
+      slot.total = sk.cooldown * 1000;
+      slot.icon.setTexture(sk.icon);
+      slot.icon.setScale(40 / Math.max(slot.icon.width, slot.icon.height));
+    });
     // 검기 칸
     const ax = 154 + 3 * 90;
     const ay = 76;
@@ -372,12 +380,12 @@ export class UIScene extends Phaser.Scene {
     const kills = run.kills ?? 0;
     const auraStatus =
       run.awaken < MAX_AWAKEN
-        ? '잠김: 최종 각성(성광 기사)이 되어야 쓸 수 있다'
+        ? '잠김: 최종 각성(황혼의 기사)이 되어야 쓸 수 있다'
         : kills >= SWORD_AURA_KILLS
           ? '준비 완료! S를 누르면 발동'
           : `적 처치 ${kills} / ${SWORD_AURA_KILLS}`;
     const list = [
-      ...SKILLS.map((sk) => ({ ...sk, cdText: `재사용 대기 ${sk.cooldown}초`, status: '키를 누르면 바로 쓴다. 쿨타임 동안은 HUD 칸이 어둡게 덮인다.', scale: 64 })),
+      ...skillsFor(run.awaken).map((sk) => ({ ...sk, cdText: `재사용 대기 ${sk.cooldown}초`, status: '키를 누르면 바로 쓴다. 쿨타임 동안은 HUD 칸이 어둡게 덮인다.', scale: 64 })),
       {
         key: 'S',
         name: '검기',

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from './essence';
-import { Player } from './player';
+import { AttackOpts, Player } from './player';
 import { addKill, getRun, swordDamage } from './run';
 
 /** 몬스터 종류: 그림, 능력치, 공격 방식. */
@@ -165,14 +165,14 @@ export class Monsters {
 
   /** 기사의 공격 판정. 맞은 몬스터가 있으면 true. */
   /** hitSet: 검기처럼 날아가며 여러 번 판정하는 공격이 같은 적을 두 번 때리지 않도록 기록한다. */
-  hit(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1) {
+  hit(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1, opts: AttackOpts = {}) {
     const run = getRun(this.scene.registry);
     let any = false;
     for (const m of this.group.getChildren() as Monster[]) {
       if (m.getData('dead') || hitSet?.has(m) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, m.getBounds())) continue;
       hitSet?.add(m);
       any = true;
-      const damage = swordDamage(run) * mult;
+      const damage = Math.max(1, Math.round(swordDamage(run) * mult));
       m.setData('hp', m.getData('hp') - damage);
       m.setTint(0xff7070);
       this.scene.time.delayedCall(120, () => m.active && !m.getData('dead') && this.restoreTint(m));
@@ -182,6 +182,11 @@ export class Monsters {
         continue;
       }
       this.stun(m);
+      // 올려 베기: 공중으로 띄우고, 떨어질 때까지 기절(보스는 안 뜬다)
+      if (opts.launch && !m.getData('boss')) {
+        m.body.setVelocity(this.player.facing * 40, -760);
+        m.setData('until', this.scene.time.now + 1300);
+      }
     }
     return any;
   }

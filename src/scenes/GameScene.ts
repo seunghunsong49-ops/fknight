@@ -52,7 +52,7 @@ export class GameScene extends Phaser.Scene {
     this.essence = new EssenceDrops(this, solids, this.player);
     this.mainKind = this.level === 1 ? 0 : Phaser.Math.Between(0, KINDS.length - 1);
     this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath(), this.mainKind);
-    this.player.onAttack = (hitbox, hitSet, mult) => this.monsters.hit(hitbox, hitSet, mult);
+    this.player.onAttack = (hitbox, hitSet, mult, opts) => this.monsters.hit(hitbox, hitSet, mult, opts);
     this.spawnMonsters();
     this.placeRoomDoors();
     this.ghost = undefined;

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { KINDS, Monsters } from '../monsters';
-import { Player } from '../player';
+import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
 import { ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
@@ -89,7 +89,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.kind === 'gold') this.placePiles();
     else this.spawnBoss();
 
-    this.player.onAttack = (hitbox, hitSet, mult) => this.handleAttack(hitbox, hitSet, mult);
+    this.player.onAttack = (hitbox, hitSet, mult, opts) => this.handleAttack(hitbox, hitSet, mult, opts);
 
     const cam = this.cameras.main;
     const viewH = Math.max(this.scale.height, 600);
@@ -142,7 +142,7 @@ export class RoomScene extends Phaser.Scene {
       .setShadow(2, 2, '#000000', 0);
   }
 
-  private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1) {
+  private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1, opts: AttackOpts = {}) {
     for (const pile of this.piles) {
       if (pile.hits <= 0 || hitSet?.has(pile) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, pile.image.getBounds())) continue;
       hitSet?.add(pile);
@@ -157,7 +157,7 @@ export class RoomScene extends Phaser.Scene {
       }
     }
 
-    this.monsters.hit(hitbox, hitSet, mult);
+    this.monsters.hit(hitbox, hitSet, mult, opts);
   }
 
   private burstCoins(x: number, y: number, n: number) {
