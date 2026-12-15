@@ -565,6 +565,13 @@ const GHOST_COLORS = {
 };
 
 export function createMonsterTextures(scene: Phaser.Scene) {
+  // 아우라 연기 한 뭉치(흰색, 가장자리는 옅은 회색)
+  paint(
+    scene,
+    'smoke-puff',
+    ['...gWWg...', '..gWWWWg..', '.gWWWWWWg.', 'gWWWWWWWWg', 'WWWWWWWWWW', 'WWWWWWWWWW', 'gWWWWWWWWg', '.gWWWWWWg.', '..gWWWWg..', '...gWWg...'],
+    { W: 0xffffff, g: 0xc8d2de },
+  );
   // 검기: 앞으로 날아가는 초승달 모양 빛의 칼날
   paint(
     scene,

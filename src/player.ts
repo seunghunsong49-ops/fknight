@@ -72,32 +72,37 @@ export class Player {
     const scene = this.scene;
     const ADD = Phaser.BlendModes.ADD;
     this.auraUntil = scene.time.now + SWORD_AURA_MS;
-    scene.cameras.main.flash(250, 200, 240, 255);
+    scene.cameras.main.flash(250, 255, 255, 255);
     scene.cameras.main.shake(250, 0.006);
 
-    // 몸을 감싸는 푸른 빛 아우라(바깥 + 안쪽 두 겹)
-    const outer = scene.add.ellipse(0, 0, 190, 230, 0x6fd0ff, 0.28).setDepth(4).setBlendMode(ADD);
-    const inner = scene.add.ellipse(0, 0, 120, 170, 0xe6fbff, 0.35).setDepth(4).setBlendMode(ADD);
-    scene.tweens.add({ targets: outer, scaleX: 1.15, scaleY: 1.1, alpha: 0.14, yoyo: true, repeat: -1, duration: 260 });
-    scene.tweens.add({ targets: inner, scaleX: 0.9, alpha: 0.22, yoyo: true, repeat: -1, duration: 180 });
-    const burst = scene.add.circle(this.center.x, this.center.y, 30, 0xbff0ff, 0.8).setDepth(8).setBlendMode(ADD);
-    scene.tweens.add({ targets: burst, scale: 9, alpha: 0, duration: 600, onComplete: () => burst.destroy() });
-    this.auraFx = [outer, inner];
-    this.sprite.setTint(0xd8f4ff);
-    // 불꽃처럼 피어오르는 빛 조각
-    this.auraTimer = scene.time.addEvent({
-      delay: 40,
-      loop: true,
-      callback: () => {
-        const { x, y } = this.center;
-        const spark = scene.add
-          .rectangle(x + Phaser.Math.Between(-55, 55), y + Phaser.Math.Between(-30, 70), 6, Phaser.Math.Between(8, 16), Phaser.Math.RND.pick([0xffffff, 0x9fe8ff, 0x6fd0ff]))
-          .setDepth(6)
-          .setBlendMode(ADD);
-        scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(90, 160), alpha: 0, scaleY: 0.3, duration: 550, onComplete: () => spark.destroy() });
-      },
-    });
-    this.hint('검기 해방!', '#9fe8ff');
+    const burst = scene.add.circle(this.center.x, this.center.y, 30, 0xffffff, 0.7).setDepth(8).setBlendMode(ADD);
+    scene.tweens.add({ targets: burst, scale: 8, alpha: 0, duration: 500, onComplete: () => burst.destroy() });
+    this.auraFx = [];
+    // 아우라: 몸 전체에서 흰 연기가 끊임없이 피어올라 위로 흩어진다.
+    const puff = (front: boolean) => {
+      const { x, y } = this.center;
+      const side = Phaser.Math.Between(-42, 42);
+      const p = scene.add
+        .image(x + side, y + Phaser.Math.Between(-20, 60), 'smoke-puff')
+        .setScale(Phaser.Math.FloatBetween(2.2, 3.4))
+        .setAlpha(front ? 0.6 : 1)
+        .setAngle(Phaser.Math.Between(0, 3) * 90)
+        .setDepth(front ? 6 : 4);
+      scene.tweens.add({
+        targets: p,
+        y: p.y - Phaser.Math.Between(110, 200),
+        x: p.x + side * 0.6 + Phaser.Math.Between(-20, 20),
+        scale: p.scale * Phaser.Math.FloatBetween(1.8, 2.6),
+        alpha: { from: p.alpha, to: 0 },
+        duration: Phaser.Math.Between(900, 1300),
+        ease: 'Sine.easeOut',
+        onComplete: () => p.destroy(),
+      });
+    };
+    for (let i = 0; i < 10; i++) puff(i % 3 === 0);
+    let n = 0;
+    this.auraTimer = scene.time.addEvent({ delay: 30, loop: true, callback: () => puff(++n % 3 === 0) });
+    this.hint('검기 해방!', '#ffffff');
     scene.time.delayedCall(SWORD_AURA_MS, () => this.endSwordAura());
   }
 
@@ -110,7 +115,6 @@ export class Player {
     }
     this.auraFx = [];
     this.auraUntil = 0;
-    if (this.sprite.active) this.sprite.clearTint();
     this.scene.registry.set('swordAura', false);
   }
 
