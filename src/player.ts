@@ -11,6 +11,8 @@ export const DOUBLE_JUMP_VELOCITY = -580;
 export const DASH_SPEED = 900;
 export const DASH_MS = 170;
 export const DASH_COOLDOWN = 600;
+/** 맞으면 이만큼 기절해서 아무것도 못 한다 */
+export const STUN_MS = 550;
 
 /** 스킬 쿨타임 확인용 시계(장면이 바뀌어도 이어진다) */
 const clock = () => performance.now();
@@ -27,6 +29,12 @@ export class Player {
   private invulnerableUntil = 0;
   private knockedUntil = 0;
   private dead = false;
+  private stunUntil = 0;
+  private stunStars: Phaser.GameObjects.Image[] = [];
+
+  get stunned() {
+    return this.scene.time.now < this.stunUntil;
+  }
   /** 공격 판정이 날 때 불린다. 맞은 대상 처리는 각 장면이 한다. */
   /** mult: 피해 배율(스킬) */
   onAttack?: (hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult?: number) => void;
@@ -114,7 +122,7 @@ export class Player {
   private prevTouchJump = false;
 
   jump() {
-    if (this.dead || this.dashing) return;
+    if (this.dead || this.stunned || this.dashing) return;
     const body = this.sprite.body;
     if (body.blocked.down || body.touching.down) {
       body.setVelocityY(JUMP_VELOCITY);
@@ -145,7 +153,7 @@ export class Player {
     const now = this.scene.time.now;
     const body = this.sprite.body;
     const inAir = !(body.blocked.down || body.touching.down);
-    if (this.dead || this.dashing || now < this.nextDash || (inAir && this.airDashUsed)) return;
+    if (this.dead || this.stunned || this.dashing || now < this.nextDash || (inAir && this.airDashUsed)) return;
     if (inAir) this.airDashUsed = true;
     this.nextDash = now + DASH_COOLDOWN;
     this.startDash(DASH_SPEED, DASH_MS);
@@ -195,7 +203,7 @@ export class Player {
   }
 
   useSkill(key: string) {
-    if (this.dead) return;
+    if (this.dead || this.stunned) return;
     const skill = SKILLS.find((s) => s.key === key);
     if (!skill) return;
     const cds = { ...((this.scene.registry.get('skillCd') as Record<string, number> | undefined) ?? {}) };
@@ -255,7 +263,7 @@ export class Player {
 
   /** S키: 최종 각성 단계에서 적을 100마리 쓰러뜨렸다면 아우라를 두르고 5초 동안 검기를 날린다. */
   releaseSwordAura() {
-    if (this.dead || this.swordAuraActive) return;
+    if (this.dead || this.stunned || this.swordAuraActive) return;
     const run = getRun(this.scene.registry);
     if (run.awaken < MAX_AWAKEN) return this.hint('검기는 최종 각성(성광 기사)에서만 쓸 수 있다', '#bfc7d5');
     const kills = run.kills ?? 0;
@@ -441,7 +449,7 @@ export class Player {
 
   attack() {
     const now = this.scene.time.now;
-    if (this.dead || now < this.nextAttack) return;
+    if (this.dead || this.stunned || now < this.nextAttack) return;
     this.nextAttack = now + ATTACK_COOLDOWN;
 
     const dir = this.facing;
@@ -485,6 +493,11 @@ export class Player {
       const away = this.sprite.x < fromX ? -1 : 1;
       this.sprite.body.setVelocity(away * 320, -380);
       this.knockedUntil = now + 300;
+      // 기절: 잠깐 아무것도 못 하고 머리 위에 별이 돈다
+      this.stunUntil = now + STUN_MS;
+      this.sword.setVisible(false);
+      this.swordAnim.start = -9999;
+      if (!this.stunStars.length) this.stunStars = [0, 1, 2].map(() => this.scene.add.image(0, 0, 'stun-star').setScale(3).setDepth(7));
     }
     this.sprite.setTint(0xff6060);
     this.scene.tweens.add({
@@ -506,6 +519,8 @@ export class Player {
   die(then: () => void) {
     this.dead = true;
     this.sword.setVisible(false);
+    this.stunStars.forEach((st) => st.destroy());
+    this.stunStars = [];
     this.sprite.body.setVelocity(0, -300);
     this.sprite.setTint(0xff4040);
     this.scene.tweens.add({ targets: this.sprite, angle: this.facing * -90, duration: 400 });
@@ -554,6 +569,9 @@ export class Player {
         this.onAttack?.(hb, this.dashHits, 2);
       }
       if (now >= this.dashUntil) this.endDash();
+    } else if (this.stunned) {
+      // 기절 중: 밀려난 뒤 그 자리에 멈춘다
+      if (now >= this.knockedUntil && onGround) body.setVelocityX(0);
     } else if (now >= this.knockedUntil) {
       const speed = this.blocking ? SPEED * 0.45 : SPEED;
       if (left === right) body.setVelocityX(0);
@@ -564,6 +582,18 @@ export class Player {
       }
     }
 
+    if (this.stunStars.length) {
+      if (!this.stunned) {
+        this.stunStars.forEach((st) => st.destroy());
+        this.stunStars = [];
+      } else {
+        const top = knight.getBounds().top + 8 * knight.scaleX;
+        this.stunStars.forEach((st, i) => {
+          const a = now / 160 + (i * Math.PI * 2) / 3;
+          st.setPosition(knight.x + Math.cos(a) * 26, top + Math.sin(a) * 7).setDepth(Math.sin(a) > 0 ? 7 : 4);
+        });
+      }
+    }
     if (this.shield) this.shield.setPosition(knight.x + this.facing * 34, knight.y + 6).setFlipX(this.facing < 0);
 
     const swinging = this.swinging;
