@@ -318,7 +318,7 @@ export class UIScene extends Phaser.Scene {
     const rows: [string, string, string][] = [
       ['각성', `${run.awaken}단계`, `의문의 기사(스테이지마다 20%)에게 정수 ${ESSENCE_FOR_AWAKEN.slice(1).join('/')}개를 바치면 각성. 단계마다 체력 +${AWAKEN_HP}, 피해 ${AWAKEN_DAMAGE.map((m) => `×${m}`).join('→')}.`],
       ['몬스터의 정수', `${run.essence}개`, '몬스터를 쓰러뜨리면 확률로 떨어지는 보랏빛 구슬. 일반 몬스터는 5%, 보스는 반드시 3개. 닿으면 모이고, 의문의 기사에게 [H]로 바친다.'],
-      ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 적의 공격에 맞거나 구덩이에 빠지면 1 줄고, 맞으면 잠깐 기절한다.'],
+      ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 적의 공격에 맞으면 1 줄고, 맞으면 잠깐 기절한다.'],
       ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. (검 공격력 ${run.sword.atk} × 2 + 1) × 각성 배율 ${AWAKEN_DAMAGE[run.awaken]}.`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],
       ['이동 속도', `${SPEED}`, '1초에 움직이는 거리(픽셀). 약 4칸.'],

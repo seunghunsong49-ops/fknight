@@ -35,15 +35,10 @@ export function generateStage(level: number): Stage {
   const heights: number[] = [];
   let h = 3;
 
-  // 처음 6칸과 끝부분은 평지로 두고, 가운데는 구간마다 높이를 바꾸거나 구덩이를 넣는다.
+  // 처음 6칸과 끝부분은 평지로 두고, 가운데는 구간마다 높이를 한 칸씩 바꾼다(구덩이 없음).
   while (heights.length < cols) {
     const remaining = cols - heights.length;
     const safe = heights.length < 6 || remaining <= END_FLAT;
-    if (!safe && Math.random() < 0.18 + level * 0.02) {
-      const pit = randInt(1, Math.min(3, remaining - END_FLAT));
-      for (let i = 0; i < pit; i++) heights.push(0);
-      continue;
-    }
     if (!safe) h = Phaser.Math.Clamp(h + randInt(-1, 1), 2, 5);
     const len = safe ? Math.min(heights.length < 6 ? 6 : END_FLAT, remaining) : Math.min(randInt(3, 8), remaining - END_FLAT);
     for (let i = 0; i < len; i++) heights.push(h);

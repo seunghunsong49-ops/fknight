@@ -263,10 +263,10 @@ export class Monsters {
     this.scene.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 350, duration: 300, onComplete: () => t.destroy() });
   }
 
-  private walk(m: Monster, dir: number, speed: number) {
+  private walk(m: Monster, dir: number, speed: number, roam = false) {
     const kind = m.getData('kind') as Kind;
-    // 자기 땅 구간을 벗어나지 않는다(구덩이로 떨어지지 않게)
-    if ((dir < 0 && m.x <= m.getData('minX')) || (dir > 0 && m.x >= m.getData('maxX'))) {
+    // 순찰할 때는 자기 땅 구간 안에서만, 쫓을 때는 지형을 넘어서라도 따라간다
+    if (!roam && ((dir < 0 && m.x <= m.getData('minX')) || (dir > 0 && m.x >= m.getData('maxX')))) {
       m.body.setVelocityX(0);
       m.anims.stop();
       m.setTexture(kind.stand);
@@ -275,7 +275,18 @@ export class Monsters {
     m.body.setVelocityX(dir * speed);
     m.setFlipX(dir < 0);
     m.play(kind.walkAnim, true);
+    // 앞이 턱으로 막히면 뛰어넘는다
+    const onGround = m.body.blocked.down || m.body.touching.down;
+    const blocked = dir < 0 ? m.body.blocked.left : m.body.blocked.right;
+    if (onGround && blocked) this.hop(m, -600);
     return true;
+  }
+
+  private hop(m: Monster, vy: number) {
+    const now = this.scene.time.now;
+    if (now < (m.getData('nextHop') ?? 0)) return;
+    m.setData('nextHop', now + 450);
+    m.body.setVelocityY(vy);
   }
 
   /** 공격 준비: 무기를 치켜들고 붉게 깜빡인다. */
@@ -352,7 +363,7 @@ export class Monsters {
       const dx = knight.x - m.x;
       const dy = Math.abs(knight.y - m.body.center.y);
       const dir = Math.sign(dx) || 1;
-      const sees = !this.player.isDead && Math.abs(dx) < kind.sight && dy < 160;
+      const sees = !this.player.isDead && Math.abs(dx) < kind.sight && dy < 260;
 
       // 기절 별
       const stars = m.getData('stars') as Phaser.GameObjects.Image[] | undefined;
@@ -415,7 +426,12 @@ export class Monsters {
             m.setFlipX(dir < 0);
             m.anims.stop();
             m.setTexture(kind.stand);
-          } else this.walk(m, dir, kind.chaseSpeed);
+          } else {
+            this.walk(m, dir, kind.chaseSpeed, true);
+            // 기사가 위(발판·높은 땅)에 있고 가까우면 뛰어오른다
+            const above = m.body.bottom - this.player.sprite.body.bottom;
+            if (above > 40 && Math.abs(dx) < 160 && (m.body.blocked.down || m.body.touching.down)) this.hop(m, -740);
+          }
           break;
         }
       }
