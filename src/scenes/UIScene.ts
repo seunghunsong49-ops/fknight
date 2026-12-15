@@ -3,7 +3,7 @@ import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, SWORDS, SWORD_DESC, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, ALL_SWORDS, SWORD_DESC, SWORD_ICONS, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -342,7 +342,7 @@ export class UIScene extends Phaser.Scene {
     const grade = gradeOf(run.sword.name);
     frame.lineStyle(5, GRADE_COLORS[grade]).strokeRoundedRect(30, top, 150, 150, 10);
     c.add(frame);
-    c.add(this.add.image(105, top + 75, 'item-sword').setScale(9));
+    c.add(this.add.image(105, top + 75, SWORD_ICONS[run.sword.name] ?? 'item-sword').setScale(9));
 
     const x = 210;
     const nameText = this.txt(c, x, top, run.sword.name, GRADE_CSS[grade], 24, 0, true);
@@ -361,12 +361,12 @@ export class UIScene extends Phaser.Scene {
 
     // 검 등급표: 지금 검보다 좋은 검은 아직 모르는 것으로 표시
     const y0 = top + 190;
-    this.txt(c, 30, y0, '검 목록', '#ffe680', 17, 0, true);
-    this.txt(c, 120, y0 + 2, '등급: C 흰색 < B 초록 < A 파랑 < S 보라. 더 좋은 검은 검 방의 보스가 떨어뜨린다. 지금보다 약한 검을 주우면 자동으로 팔아 골드가 된다.', '#9a9488', 13, W - 150);
-    const all = [{ name: '나무 검', atk: 1 }, ...SWORDS];
-    all.forEach((sw, i) => {
-      const y = y0 + 46 + i * 28;
-      const known = sw.atk <= run.sword.atk;
+    this.txt(c, 30, y0, '무기 목록', '#ffe680', 17, 0, true);
+    this.txt(c, 120, y0 + 2, '등급: C 흰색 < B 초록 < A 파랑 < S 보라. 무기는 검 방 보스와 상점에서 얻고, 한 번 얻은 무기는 다시 나오지 않는다. 약한 무기는 자동으로 팔린다.', '#9a9488', 13, W - 150);
+    const seen = new Set([...(run.obtained ?? []), run.sword.name, '나무 검']);
+    ALL_SWORDS.forEach((sw, i) => {
+      const y = y0 + 46 + i * 26;
+      const known = seen.has(sw.name);
       const current = sw.name === run.sword.name;
       this.txt(c, 40, y, current ? '▶' : '', '#ffe680', 15);
       const g = gradeOf(sw.name);

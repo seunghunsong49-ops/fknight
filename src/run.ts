@@ -21,6 +21,8 @@ export interface RunState {
   /** 지금까지 들어간 방(상점 제외) 수와, 마지막으로 상점이 나온 때의 방 수 */
   rooms: number;
   lastShop: number;
+  /** 이번 판에 이미 얻은 무기·아이템 이름(같은 것은 다시 나오지 않는다) */
+  obtained: string[];
 }
 
 /** 체력 물약 회복량(칸) */
@@ -46,36 +48,52 @@ export const GRADE_CSS: Record<Grade, string> = { C: '#ffffff', B: '#4cd964', A:
 
 export const SWORD_GRADES: Record<string, Grade> = {
   '나무 검': 'C',
-  '녹슨 검': 'C',
-  '강철 검': 'B',
-  '기사의 장검': 'A',
-  '룬이 새겨진 검': 'A',
-  '용살자의 대검': 'S',
+  '부러진 신념': 'C',
+  '비명의 단도': 'B',
+  '비격진천뢰': 'A',
+  '저격수의 활': 'A',
+  '에테르': 'S',
+  '파천검도': 'S',
+  '부러지지 않은 신념': 'S',
 };
 
 export const ITEM_GRADES: Record<string, Grade> = {
   '체력 물약': 'C',
-  '가죽 방패': 'C',
-  '행운의 부적': 'B',
-  '강철 투구': 'B',
-  '민첩의 장화': 'B',
-  '수호의 반지': 'A',
-  '성수 한 병': 'S',
+  '신념의 목걸이': 'C',
+  '부드러운 신발': 'C',
+  '기초 마법서': 'C',
+  '흰색 코트': 'B',
+  '긍지의 갑옷': 'B',
+  '무중력 코트': 'A',
+  '왕의 왕관': 'A',
+  '세계수의 정수': 'S',
+  '초대용사의 건틀릿': 'S',
 };
 
 export const gradeOf = (name: string): Grade => SWORD_GRADES[name] ?? ITEM_GRADES[name] ?? 'C';
 
+/** 떨어지거나 상점에 나오는 무기(약한 것부터). */
 export const SWORDS: Sword[] = [
-  { name: '녹슨 검', atk: 2 },
-  { name: '강철 검', atk: 4 },
-  { name: '기사의 장검', atk: 6 },
-  { name: '룬이 새겨진 검', atk: 8 },
-  { name: '용살자의 대검', atk: 11 },
+  { name: '부러진 신념', atk: 2 },
+  { name: '비명의 단도', atk: 4 },
+  { name: '비격진천뢰', atk: 6 },
+  { name: '저격수의 활', atk: 7 },
+  { name: '에테르', atk: 10 },
+  { name: '파천검도', atk: 11 },
 ];
 
-const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
+/** 부러진 신념 + 신념의 목걸이가 함께 있으면 만들어지는 검. 떨어지지 않는다. */
+export const BROKEN_FAITH = '부러진 신념';
+export const FAITH_NECKLACE = '신념의 목걸이';
+export const UNBROKEN_FAITH: Sword = { name: '부러지지 않은 신념', atk: 14 };
+export const ALL_SWORDS: Sword[] = [{ name: '나무 검', atk: 1 }, ...SWORDS, UNBROKEN_FAITH];
 
-export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [], kills: 0, rooms: 0, lastShop: 0 });
+/** 저격수의 활: 휘두르는 대신 화살을 쏜다. */
+export const BOW = '저격수의 활';
+
+const ITEMS = ['체력 물약', '신념의 목걸이', '부드러운 신발', '기초 마법서', '흰색 코트', '긍지의 갑옷', '무중력 코트', '왕의 왕관', '세계수의 정수', '초대용사의 건틀릿'];
+
+export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [], kills: 0, rooms: 0, lastShop: 0, obtained: [] });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -83,32 +101,54 @@ export function getRun(registry: Phaser.Data.DataManager): RunState {
 
 export const ITEM_ICONS: Record<string, string> = {
   '체력 물약': 'item-potion',
-  '가죽 방패': 'item-shield',
-  '행운의 부적': 'item-amulet',
-  '강철 투구': 'item-helmet',
-  '민첩의 장화': 'item-boots',
-  '성수 한 병': 'item-holywater',
-  '수호의 반지': 'item-ring',
+  '신념의 목걸이': 'item-faith-necklace',
+  '부드러운 신발': 'item-soft-shoes',
+  '기초 마법서': 'item-spellbook',
+  '흰색 코트': 'item-white-coat',
+  '긍지의 갑옷': 'item-pride-armor',
+  '무중력 코트': 'item-float-coat',
+  '왕의 왕관': 'item-crown',
+  '세계수의 정수': 'item-worldtree',
+  '초대용사의 건틀릿': 'item-gauntlet',
+  // 가방에 들어간 부러진 신념(조합 재료)
+  '부러진 신념': 'weapon-broken-faith',
+};
+
+export const SWORD_ICONS: Record<string, string> = {
+  '나무 검': 'item-sword',
+  '부러진 신념': 'weapon-broken-faith',
+  '비명의 단도': 'weapon-scream-dagger',
+  '비격진천뢰': 'weapon-bigyeok',
+  '저격수의 활': 'weapon-sniper-bow',
+  '에테르': 'weapon-ether',
+  '파천검도': 'weapon-pacheon',
+  '부러지지 않은 신념': 'weapon-unbroken-faith',
 };
 
 /** TAB 창에 보이는 설명. 효과는 성장 단계에서 붙인다. */
 export const ITEM_DESC: Record<string, string> = {
   '체력 물약': '붉은 약초를 달인 물약. 줍는 즉시 마셔서 체력이 2칸 찬다. 가방 칸을 쓰지 않는다.',
-  '가죽 방패': '질긴 소가죽을 덧댄 방패. 받는 피해를 줄인다.',
-  '행운의 부적': '푸른 보석이 박힌 부적. 골드를 더 많이 얻는다.',
-  '강철 투구': '두꺼운 강철 투구. 최대 체력이 늘어난다.',
-  '민첩의 장화': '가볍게 무두질한 장화. 이동 속도가 빨라진다.',
-  '성수 한 병': '수도원의 축복받은 물. 쓰러져도 한 번 되살아난다.',
-  '수호의 반지': '수호 문장이 새겨진 반지. 맞은 뒤 무적 시간이 길어진다.',
+  '신념의 목걸이': '소박한 은 목걸이. 별 힘은 없어 보이지만, 어딘가의 부러진 검과 이어져 있다는 이야기가 있다.',
+  '부드러운 신발': '발소리가 나지 않는 부드러운 신발. 조금 더 빨리 움직인다.',
+  '기초 마법서': '견습 마법사의 첫 교본. 스킬 재사용 시간이 조금 줄어든다.',
+  '흰색 코트': '눈처럼 흰 코트. 받는 피해를 조금 줄인다.',
+  '긍지의 갑옷': '기사단의 긍지가 새겨진 갑옷. 최대 체력이 늘어난다.',
+  '무중력 코트': '입으면 몸이 가벼워지는 코트. 더 높이 뛰고 천천히 떨어진다.',
+  '왕의 왕관': '옛 왕의 왕관. 골드를 훨씬 많이 얻는다.',
+  '세계수의 정수': '세계수의 생명이 깃든 정수. 쓰러져도 한 번 되살아난다.',
+  '초대용사의 건틀릿': '처음으로 마왕에 맞선 용사가 끼던 건틀릿. 모든 공격이 강해진다.',
+  '부러진 신념': '부러진 칼. 버리지 못해 가방에 넣어 두었다. 신념의 목걸이와 함께 있으면 다시 이어진다.',
 };
 
 export const SWORD_DESC: Record<string, string> = {
   '나무 검': '훈련용 나무 검. 없는 것보단 낫다.',
-  '녹슨 검': '버려진 병사의 검. 날은 무디지만 쇠는 쇠다.',
-  '강철 검': '대장간에서 갓 벼린 튼튼한 검.',
-  '기사의 장검': '왕국 기사단에 내려지는 장검.',
-  '룬이 새겨진 검': '옛 문자가 희미하게 빛나는 검.',
-  '용살자의 대검': '전설 속 용을 베었다는 거대한 검.',
+  '부러진 신념': '반쯤 부러진 칼. 신념의 목걸이와 함께 지니면 부러지지 않은 신념이 된다.',
+  '비명의 단도': '벨 때마다 가느다란 비명 소리가 나는 단도.',
+  '비격진천뢰': '하늘을 울리는 쇠 폭탄. 휘두르면 묵직하게 내려친다.',
+  '저격수의 활': '먼 곳의 적을 노리는 활. 휘두르는 대신 화살을 쏜다(관통).',
+  '에테르': '빛으로 벼린 듯 투명한 검.',
+  '파천검도': '하늘을 가른다는 넓은 검.',
+  '부러지지 않은 신념': '부러진 신념이 신념의 목걸이와 이어져 다시 태어난 검. 다시는 부러지지 않는다.',
 };
 
 export interface Skill {
@@ -155,26 +195,40 @@ export const swordDamage = (run: RunState) => Math.round((run.sword.atk * 2 + 1)
 
 export type Drop = { type: 'sword'; sword: Sword } | { type: 'item'; name: string };
 
-/** 보스가 떨어뜨릴 물건을 정한다. 스테이지가 깊을수록 좋은 검이 나올 확률이 오른다. */
-export function rollDrop(kind: RoomKind, level: number): Drop {
+/** 이번 판에 이미 얻은 이름들(지금 든 무기와 가방 포함). */
+const ownedNames = (run: RunState) => new Set<string>([...(run.obtained ?? []), run.sword.name, ...run.items]);
+
+const POTION: Drop = { type: 'item', name: '체력 물약' };
+
+/** 보스가 떨어뜨릴 물건을 정한다. 이미 얻은 무기·아이템은 다시 나오지 않는다(체력 물약 제외). */
+export function rollDrop(kind: RoomKind, level: number, run: RunState, exclude: Set<string> = new Set()): Drop {
+  const owned = ownedNames(run);
   if (kind === 'sword') {
-    const tier = Phaser.Math.Clamp(Math.floor((level - 1) / 2) + Phaser.Math.Between(-1, 1), 0, SWORDS.length - 1);
-    return { type: 'sword', sword: SWORDS[tier] };
+    const left = SWORDS.filter((s) => !owned.has(s.name) && !exclude.has(s.name));
+    if (!left.length) return POTION;
+    // 깊은 스테이지일수록 남은 무기 중 좋은 쪽이 나온다
+    const want = Phaser.Math.Clamp(Math.floor((level - 1) / 2) + Phaser.Math.Between(-1, 1), 0, SWORDS.length - 1);
+    const pick = left.reduce((best, s) => (Math.abs(SWORDS.indexOf(s) - want) < Math.abs(SWORDS.indexOf(best) - want) ? s : best));
+    return { type: 'sword', sword: pick };
   }
   // 등급별 확률: 깊은 스테이지일수록 좋은 등급이 잘 나온다
+  const left = ITEMS.filter((n) => n === '체력 물약' || (!owned.has(n) && !exclude.has(n)));
   const bonus = Math.min(level - 1, 8) * 2;
   const weights: Record<Grade, number> = { C: Math.max(20, 50 - bonus * 2), B: 30, A: 15 + bonus, S: 5 + bonus / 2 };
-  let r = Math.random() * GRADES.reduce((t, g) => t + weights[g], 0);
-  let grade: Grade = 'C';
-  for (const g of GRADES) {
+  const grades = GRADES.filter((g) => left.some((n) => ITEM_GRADES[n] === g));
+  let r = Math.random() * grades.reduce((t, g) => t + weights[g], 0);
+  let grade: Grade = grades[0] ?? 'C';
+  for (const g of grades) {
     r -= weights[g];
     if (r <= 0) {
       grade = g;
       break;
     }
   }
-  const pool = ITEMS.filter((n) => ITEM_GRADES[n] === grade);
-  return { type: 'item', name: Phaser.Utils.Array.GetRandom(pool.length ? pool : ITEMS) };
+  // 같은 등급 안에서는 아직 안 나온 것을 먼저(물약은 다른 게 없을 때만)
+  const pool = left.filter((n) => ITEM_GRADES[n] === grade);
+  const fresh = pool.filter((n) => n !== '체력 물약');
+  return { type: 'item', name: Phaser.Utils.Array.GetRandom(fresh.length ? fresh : pool.length ? pool : ['체력 물약']) };
 }
 
 /** 방 3개를 지날 때마다 상점이 나온다. */
@@ -188,16 +242,16 @@ export interface Ware {
   price: number;
 }
 
-/** 상점 물건: 체력 물약 하나 + 검 하나 + 전리품 둘. 깊은 스테이지일수록 비싸다. */
-export function shopStock(level: number): Ware[] {
+/** 상점 물건: 체력 물약 하나 + 무기 하나 + 전리품 둘. 이미 얻은 것은 팔지 않는다. 깊은 스테이지일수록 비싸다. */
+export function shopStock(level: number, run: RunState): Ware[] {
   const scale = 1 + (level - 1) * 0.1;
   const price = (base: number) => Math.round(base * scale);
-  const wares: Ware[] = [{ drop: { type: 'item', name: '체력 물약' }, price: price(15) }];
-  const sword = rollDrop('sword', level + 1);
+  const wares: Ware[] = [{ drop: POTION, price: price(15) }];
+  const sword = rollDrop('sword', level + 1, run);
   if (sword.type === 'sword') wares.push({ drop: sword, price: price(sword.sword.atk * 12) });
   const names = new Set<string>(['체력 물약']);
-  for (let tries = 0; wares.length < 4 && tries < 20; tries++) {
-    const d = rollDrop('loot', level + 1);
+  for (let tries = 0; wares.length < 4 && tries < 30; tries++) {
+    const d = rollDrop('loot', level + 1, run, names);
     if (d.type !== 'item' || names.has(d.name)) continue;
     names.add(d.name);
     wares.push({ drop: d, price: price(GRADE_PRICE[ITEM_GRADES[d.name] ?? 'C']) });
@@ -205,23 +259,48 @@ export function shopStock(level: number): Ware[] {
   return wares;
 }
 
-export const dropIcon = (drop: Drop) => (drop.type === 'sword' ? 'item-sword' : ITEM_ICONS[drop.name]);
+export const dropIcon = (drop: Drop) => (drop.type === 'sword' ? (SWORD_ICONS[drop.sword.name] ?? 'item-sword') : ITEM_ICONS[drop.name]);
 export const dropName = (drop: Drop) => (drop.type === 'sword' ? drop.sword.name : drop.name);
 export const dropGrade = (drop: Drop) => gradeOf(dropName(drop));
 
-/** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. */
-export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string } {
+/** 부러진 신념(든 무기나 가방)과 신념의 목걸이가 함께 있으면 부러지지 않은 신념이 된다. */
+function tryFaithCombo(run: RunState): boolean {
+  const hasBlade = run.sword.name === BROKEN_FAITH || run.items.includes(BROKEN_FAITH);
+  if (!hasBlade || !run.items.includes(FAITH_NECKLACE)) return false;
+  run.items = run.items.filter((n) => n !== BROKEN_FAITH && n !== FAITH_NECKLACE);
+  run.sword = UNBROKEN_FAITH;
+  run.obtained = [...run.obtained, UNBROKEN_FAITH.name];
+  return true;
+}
+
+const COMBO_MESSAGE = '부러진 신념과 신념의 목걸이가 공명한다…\n부러지지 않은 신념! (공격력 14)';
+
+/** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. combo면 부러지지 않은 신념이 만들어졌다. */
+export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string; combo?: boolean } {
   const run = { ...getRun(registry) };
+  run.obtained = [...(run.obtained ?? [])];
   let message: string;
   if (drop.type === 'sword') {
     const found = drop.sword;
+    run.obtained.push(found.name);
+    if (found.name === BROKEN_FAITH && run.items.includes(FAITH_NECKLACE)) {
+      run.items = run.items.filter((n) => n !== FAITH_NECKLACE);
+      run.sword = UNBROKEN_FAITH;
+      run.obtained.push(UNBROKEN_FAITH.name);
+      registry.set('run', run);
+      return { ok: true, message: COMBO_MESSAGE, combo: true };
+    }
     if (found.atk > run.sword.atk) {
       run.sword = found;
       message = `${found.name} 획득! (공격력 ${found.atk})`;
+    } else if (found.name === BROKEN_FAITH && run.items.length < BAG_SIZE) {
+      // 조합 재료라 팔지 않고 가방에 넣어 둔다
+      run.items = [...run.items, BROKEN_FAITH];
+      message = `${found.name}… 버리지 못하고 가방에 넣었다 (${run.items.length}/${BAG_SIZE})`;
     } else {
       const refund = found.atk * 5;
       run.gold += refund;
-      message = `${found.name}... 지금 검이 더 좋다. 팔아서 +${refund} 골드`;
+      message = `${found.name}... 지금 무기가 더 좋다. 팔아서 +${refund} 골드`;
     }
   } else if (drop.name === '체력 물약') {
     // 체력 물약은 가방에 넣지 않고 그 자리에서 마신다.
@@ -232,7 +311,12 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
     return { ok: false, message: `가방이 가득 찼다 (${BAG_SIZE}/${BAG_SIZE})` };
   } else {
     run.items = [...run.items, drop.name];
+    run.obtained.push(drop.name);
     message = `${drop.name} 획득! (${run.items.length}/${BAG_SIZE})`;
+    if (tryFaithCombo(run)) {
+      registry.set('run', run);
+      return { ok: true, message: COMBO_MESSAGE, combo: true };
+    }
   }
   registry.set('run', run);
   return { ok: true, message };

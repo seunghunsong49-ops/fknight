@@ -3,7 +3,7 @@ import { EssenceDrops } from '../essence';
 import { KINDS, Monsters } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
+import { BROKEN_FAITH, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -155,6 +155,14 @@ export class RoomScene extends Phaser.Scene {
     f.fillStyle(0xe8b642, 1).fillRect(140, FLOOR_TOP + 4, w - 330, 3).fillRect(140, FLOOR_TOP + 19, w - 330, 3);
   }
 
+  /** 부러지지 않은 신념이 만들어질 때 보라빛 섬광. */
+  private faithFlash() {
+    this.cameras.main.flash(600, 179, 107, 255);
+    const k = this.player.sprite;
+    const ring = this.add.circle(k.x, k.y - 40, 30, 0xb36bff, 0.6).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: ring, scale: 6, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+  }
+
   private placeShop() {
     const cx = this.width * 0.68;
     // 가게 뒤 깃발(용사 문장)과 계산대, 주인
@@ -177,7 +185,7 @@ export class RoomScene extends Phaser.Scene {
     this.time.delayedCall(2600, () => say(lines[1]));
 
     // 진열대: 계산대 왼쪽에 물건 4개
-    const wares = shopStock(this.level);
+    const wares = shopStock(this.level, getRun(this.registry));
     wares.forEach((ware, i) => {
       const x = 220 + i * 135;
       const grade = dropGrade(ware.drop);
@@ -203,8 +211,9 @@ export class RoomScene extends Phaser.Scene {
         const run = getRun(this.registry);
         if (run.gold < ware.price) return void floatText(this, x, top - 160, '골드가 모자라다', '#ff9a8a', 18);
         if (ware.drop.type === 'item' && ware.drop.name === '체력 물약' && run.hp >= run.maxHp) return void floatText(this, x, top - 160, '체력이 이미 가득하다', '#ff9a8a', 18);
-        if (ware.drop.type === 'sword' && ware.drop.sword.atk <= run.sword.atk) return void say('자네 검이 더 좋군. 그건 필요 없겠어.');
-        const { ok, message } = applyDrop(this.registry, ware.drop);
+        if (ware.drop.type === 'sword' && ware.drop.sword.name !== BROKEN_FAITH && ware.drop.sword.atk <= run.sword.atk) return void say('자네 검이 더 좋군. 그건 필요 없겠어.');
+        const { ok, message, combo } = applyDrop(this.registry, ware.drop);
+        if (combo) this.faithFlash();
         if (!ok) return void floatText(this, x, top - 160, message, '#ff9a8a', 18);
         updateRun(this.registry, (r) => ({ gold: r.gold - ware.price }));
         sold = true;
@@ -317,7 +326,7 @@ export class RoomScene extends Phaser.Scene {
 
   /** 보스가 쓰러진 자리에서 아이템이 툭 튀어 떨어진다. 가까이 가서 H로 줍는다. */
   private dropLoot(x: number, y: number) {
-    const drop = rollDrop(this.kind, this.level);
+    const drop = rollDrop(this.kind, this.level, getRun(this.registry));
     const item = this.physics.add.image(x, y, dropIcon(drop)).setScale(ART + 1).setDepth(4);
     item.setVelocity(Phaser.Math.Between(-60, 60), -420).setBounce(0.35).setDrag(200, 0);
     this.physics.add.collider(item, this.ground);
@@ -333,7 +342,8 @@ export class RoomScene extends Phaser.Scene {
     let picked = false;
     const pick = () => {
       if (picked || !prompt.visible) return;
-      const { ok, message } = applyDrop(this.registry, drop);
+      const { ok, message, combo } = applyDrop(this.registry, drop);
+      if (combo) this.faithFlash();
       if (!ok) {
         this.floatText(item.x, item.y - 120, message, '#ff9a8a', 18);
         return;

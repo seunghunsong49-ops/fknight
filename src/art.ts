@@ -599,6 +599,118 @@ export function createItemIcons(scene: Phaser.Scene) {
     'KYKK..KK....',
     'KK..........',
   ]);
+  // ===== 무기 아이콘(12x12) =====
+  paint(scene, 'weapon-broken-faith', [
+    '............',
+    '............',
+    '............',
+    '.......K....',
+    '......KWK...',
+    '.KK..KWsK...',
+    '.KYKKWsK....',
+    '..KYWsK.....',
+    '..KHYK......',
+    '.KHhKYK.....',
+    'KYKK..KK....',
+    'KK..........',
+  ]);
+  paint(scene, 'weapon-scream-dagger', [
+    '............',
+    '............',
+    '............',
+    '............',
+    '........KK..',
+    '.......KWK..',
+    '......KWsK..',
+    '..KK.KWsK...',
+    '..KrKWsK....',
+    '...KrsK.....',
+    '..KRKrK.....',
+    '..KK..KK....',
+  ]);
+  paint(scene, 'weapon-bigyeok', [
+    '.........E..',
+    '........EOE.',
+    '.........E..',
+    '........H...',
+    '...KKKKKH...',
+    '..KdsSdddK..',
+    '.KdsSSddddK.',
+    '.KdsSdddddK.',
+    '.KddddddddK.',
+    '.KdYYYYYYdK.',
+    '..KddddddK..',
+    '...KKKKKK...',
+  ]);
+  const bowArc = [7, 6, 5, 4, 4, 4, 4, 4, 4, 5, 6, 7];
+  paint(
+    scene,
+    'weapon-sniper-bow',
+    bowArc.map((c, r) => {
+      const row = [...'............'];
+      row[c - 1] = 'K';
+      row[c] = r === 5 || r === 6 ? 'Y' : 'H';
+      row[c + 1] = 'K';
+      if (r === 0 || r === 11) row[c + 2] = 'K';
+      else row[9] = 'L';
+      return row.join('');
+    }),
+  );
+  paint(scene, 'weapon-ether', [
+    '..........KK',
+    '.........KWK',
+    '........KWPK',
+    '.......KWPK.',
+    '......KWPK..',
+    '.KK..KWPK...',
+    '.KMKKWPK....',
+    '..KMWPK.....',
+    '..KmMK......',
+    '.KmmKMK.....',
+    'KMKK..KK....',
+    'KK..........',
+  ]);
+  paint(scene, 'weapon-pacheon', [
+    '.........KKK',
+    '........KWWK',
+    '.......KWWsK',
+    '......KWWsK.',
+    '.....KWWsK..',
+    '.KK.KWWsK...',
+    '.KEKKWsK....',
+    '..KEWsK.....',
+    '..KHEK......',
+    '.KHhKEK.....',
+    'KEKK..KK....',
+    'KK..........',
+  ]);
+  paint(scene, 'weapon-unbroken-faith', [
+    '.K........KK',
+    'KOK......KWK',
+    '.K......KWOK',
+    '.......KWOK.',
+    '......KWOK..',
+    '.KK..KWOK...',
+    '.KYKKWOK....',
+    '..KYWOK.....',
+    '..KBYK......',
+    '.KBbKYK.....',
+    'KYKK..KK....',
+    'KK..........',
+  ]);
+  paint(scene, 'arrow', ['L.........K.', 'LLHHHHHHHSSK', 'L.........K.']);
+
+  // ===== 아이템 아이콘(10x10) =====
+  paint(scene, 'item-faith-necklace', ['..LLLLLL..', '.L......L.', 'L........L', '.L......L.', '..L....L..', '...L..L...', '....KK....', '...KsSK...', '...KSdK...', '....KK....']);
+  paint(scene, 'item-pride-armor', ['.KK....KK.', 'KSSKKKKSsK', 'KSSSYYSSsK', '.KSSYYSsK.', '.KSSSSSsK.', '.KSSYYSsK.', '.KsSYYSdK.', '.KsSSSSdK.', '..KddddK..', '...KKKK...']);
+  paint(scene, 'item-crown', ['..........', '.K..KK..K.', 'KOKKOOKKOK', 'KOOOOOOOOK', 'KOROOBOROK', 'KOOOOOOOOK', 'KooooooooK', '.KKKKKKKK.', '..........', '..........']);
+  paint(scene, 'item-worldtree', ['....NN....', '...NnN....', '....KK....', '..KNNNNK..', '.KNWNNNnK.', '.KNNNNNnK.', '.KNNNNNnK.', '.KnNNNnnK.', '..KnnnnK..', '...KKKK...']);
+  const coat = ['..KK..KK..', '.KWWKKWWK.', 'KWWWKKWWWK', 'KWWWWWWWWK', 'KWKWWWWKWK', 'KWKWYWWKWK', 'KsKWWWWKsK', '.KKWYWWKK.', '..KWWWWK..', '..KKKKKK..'];
+  paint(scene, 'item-white-coat', coat);
+  paint(scene, 'item-float-coat', coat, { W: 0x9fd8ff, s: 0x5aa0d8, Y: 0xffffff });
+  paint(scene, 'item-soft-shoes', ['..KKKK....', '..KCCK....', '..KCCK....', '..KYYK....', '..KCCK....', '..KCCCKK..', '..KCCCCCK.', '..KcccccK.', '..KKKKKKK.', '..........'], { C: 0xd9b38c, c: 0xa67c52, Y: 0xffffff });
+  paint(scene, 'item-spellbook', ['.KKKKKKK..', 'KBBBBBBLK.', 'KBYYYYBLK.', 'KBYBBYBLK.', 'KBYYYYBLK.', 'KBBBBBBLK.', 'KBBBBBBLK.', 'KbbbbbbLK.', '.KKKKKKKK.', '..........']);
+  paint(scene, 'item-gauntlet', ['..K.K.K...', '.KSKSKSK..', '.KSKSKSKK.', '.KSSSSSKSK', '.KSSSSSSSK', '.KSSSSSSK.', '.KYYYYYK..', '.KSBYBSK..', '.KYYYYYK..', '..KKKKK...']);
   paint(scene, 'item-potion', ['...KKKK...', '...KHHK...', '....KK....', '...KRRK...', '..KRWRRK..', '.KRWRRRRK.', '.KRRRRRRK.', '.KRRRRrRK.', '..KrrrrK..', '...KKKK...']);
   paint(scene, 'item-shield', ['.KKKKKKKK.', 'KCCCYYCCCK', 'KCCCYYCCCK', 'KYYYYYYYYK', 'KCCCYYCCcK', '.KCCYYCcK.', '.KCCYYCcK.', '..KCYYcK..', '...KYcK...', '....KK....']);
   paint(scene, 'item-amulet', ['..KKKKKK..', '.K......K.', 'K........K', '.K......K.', '..K....K..', '...KKKK...', '..KYYYYK..', '..KYBBYK..', '..KYYYyK..', '...KKKK...']);
