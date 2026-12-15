@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
-import { KINDS, Monsters } from '../monsters';
+import { KINDS, Monsters, stageScale, tempoScale } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
 import { BROKEN_FAITH, effectsOf, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
@@ -245,9 +245,9 @@ export class RoomScene extends Phaser.Scene {
       boss = this.monsters.spawnBoss(1, x, FLOOR_TOP, ...range, {
         name: '해골 기사',
         scale: 6,
-        hp: 12 + this.level * 6,
+        hp: Math.round(18 * stageScale(this.level)),
         stunMs: 300,
-        speedMul: 1 + this.level * 0.08,
+        speedMul: 1.08 * tempoScale(this.level),
       });
     } else {
       // 전리품 방: 이 스테이지 대표 몬스터의 강화판(크고 붉고 단단하다)
@@ -258,7 +258,7 @@ export class RoomScene extends Phaser.Scene {
         hp: base.hp(this.level) * 4,
         tint: 0xff9c8a,
         stunMs: 350,
-        speedMul: 1.25,
+        speedMul: 1.25 * tempoScale(this.level),
       });
     }
     boss.setFlipX(true);

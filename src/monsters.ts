@@ -41,7 +41,7 @@ export const KINDS: Kind[] = [
     strike: 'goblin-strike',
     scale: 5,
     body: [8, 12, 2, 0],
-    hp: (l) => 5 + l * 2,
+    hp: (l) => Math.round(7 * stageScale(l)),
     speed: 70,
     chaseSpeed: 150,
     sight: 360,
@@ -60,7 +60,7 @@ export const KINDS: Kind[] = [
     strike: 'boss-a',
     scale: 3.6,
     body: [10, 20, 3, 0],
-    hp: (l) => 9 + l * 3,
+    hp: (l) => Math.round(12 * stageScale(l)),
     speed: 50,
     chaseSpeed: 110,
     sight: 320,
@@ -72,6 +72,12 @@ export const KINDS: Kind[] = [
     essenceChance: 0.05,
   },
 ];
+
+/** 스테이지가 하나 넘어갈 때마다 적이 1.1배(체력·수). */
+export const STAGE_GROWTH = 1.1;
+export const stageScale = (level: number) => STAGE_GROWTH ** Math.max(0, level - 1);
+/** 빠르기와 공격 템포도 1.1배씩 오르되, 피할 수 있게 1.6배에서 멈춘다. */
+export const tempoScale = (level: number) => Math.min(1.6, stageScale(level));
 
 /** 보스로 쓸 때 덮어쓰는 값들 */
 export interface BossOptions {
@@ -121,7 +127,15 @@ export class Monsters {
   /** minX~maxX 사이를 돌아다니는 몬스터 하나를 세운다. */
   spawn(x: number, groundY: number, minX: number, maxX: number, kindIndex?: number) {
     const index = kindIndex ?? (Math.random() < 0.7 ? this.mainKind : Phaser.Math.Between(0, KINDS.length - 1));
-    return this.create(KINDS[index], x, groundY, minX, maxX);
+    const base = KINDS[index];
+    const t = tempoScale(this.level);
+    const kind: Kind = { ...base, speed: base.speed * t, chaseSpeed: base.chaseSpeed * t, windupMs: base.windupMs / t, cooldownMs: base.cooldownMs / t };
+    return this.create(kind, x, groundY, minX, maxX);
+  }
+
+  /** 아직 살아 있는 적 수(보스 제외). */
+  get alive() {
+    return (this.group.getChildren() as Monster[]).filter((m) => m.active && !m.getData('dead') && !m.getData('boss')).length;
   }
 
   /** 방 보스: 종류의 그림과 공격 방식을 그대로 쓰되 크고 단단하다. */

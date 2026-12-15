@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { GhostKnight } from '../ghost';
-import { KINDS, Monsters } from '../monsters';
+import { KINDS, Monsters, stageScale } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
 import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
@@ -25,6 +25,8 @@ export class GameScene extends Phaser.Scene {
   private mainKind = 0;
   /** 스테이지 끝 문: 가까이 가면 [H] 들어가기 */
   private door?: { x: number; y: number; kind: RoomKind; prompt: Phaser.GameObjects.Container };
+  private lockText!: Phaser.GameObjects.Text;
+  private remainText!: Phaser.GameObjects.Text;
 
   constructor() {
     super('game');
@@ -73,6 +75,18 @@ export class GameScene extends Phaser.Scene {
 
     this.registry.set('level', this.level);
     this.registry.set('where', `스테이지 ${this.level}`);
+    this.lockText = this.add
+      .text(0, 0, '', { fontSize: '18px', color: '#ffffff', align: 'center', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(10)
+      .setShadow(2, 2, '#000000', 0)
+      .setVisible(false);
+    this.remainText = this.add
+      .text(this.scale.width / 2, 58, '', { fontSize: '17px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(20)
+      .setShadow(2, 2, '#000000', 0);
   }
 
   /** 의문의 기사(혼령)를 스테이지 중간의 평평한 땅 위에 세운다. */
@@ -186,7 +200,11 @@ export class GameScene extends Phaser.Scene {
     if (d) {
       const k = this.player.sprite;
       const near = Math.abs(k.x - d.x) < 70 && Math.abs(k.body.bottom - d.y) < 40;
-      d.prompt.setVisible(near).setPosition(d.x, d.y - 210);
+      // 적을 모두 쓰러뜨려야 문이 열린다
+      const left = this.monsters.alive;
+      d.prompt.setVisible(near && left === 0).setPosition(d.x, d.y - 210);
+      this.lockText.setVisible(near && left > 0).setText(`적을 모두 쓰러뜨려야\n문이 열린다 (남은 적 ${left})`).setPosition(d.x, d.y - 220);
+      this.remainText.setX(this.scale.width / 2).setText(left > 0 ? `남은 적 ${left}` : '문이 열렸다!').setColor(left > 0 ? '#ffffff' : '#ffe680');
     }
   }
 
@@ -194,7 +212,8 @@ export class GameScene extends Phaser.Scene {
   private spawnMonsters() {
     const lastCol = this.stage.cols - 12;
     const runs = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 4 && r.col >= 6 && r.col + r.cols <= lastCol);
-    const count = Math.min(runs.length * 2, 3 + this.level);
+    // 스테이지마다 1.1배씩 많아진다
+    const count = Math.min(runs.length * 3, Math.round(5 * stageScale(this.level)));
     for (let i = 0; i < count && runs.length; i++) {
       const run = runs[i % runs.length];
       const minX = (run.col + 0.5) * TILE;
