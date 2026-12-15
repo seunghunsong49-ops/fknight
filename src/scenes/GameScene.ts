@@ -4,12 +4,12 @@ import { GhostKnight } from '../ghost';
 import { KINDS, Monsters } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
-import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
+import { GHOST_CHANCE, stageLabel, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
 const ROOM_ORDER: RoomKind[] = ['loot', 'sword', 'gold'];
-const ROOM_ICONS: Record<RoomKind, string> = { loot: 'chest-closed', sword: 'sword-stone', gold: 'gold-pile', shop: 'shop-bag' };
+const ROOM_ICONS: Record<RoomKind, string> = { loot: 'chest-closed', sword: 'sword-stone', gold: 'gold-pile', shop: 'shop-bag', boss: 'sword-stone' };
 const ART_SCALE = 4;
 
 export class GameScene extends Phaser.Scene {
@@ -74,7 +74,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
 
     this.registry.set('level', this.level);
-    this.registry.set('where', `스테이지 ${this.level}`);
+    this.registry.set('where', stageLabel(this.level));
     this.lockText = this.add
       .text(0, 0, '', { fontSize: '18px', color: '#ffffff', align: 'center', fontStyle: 'bold' })
       .setOrigin(0.5)

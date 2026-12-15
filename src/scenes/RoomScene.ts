@@ -3,7 +3,7 @@ import { EssenceDrops, absorbLater } from '../essence';
 import { KINDS, Monsters, stageScale, tempoScale } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { effectsOf, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
+import { chapterOf, effectsOf, isChapterEnd, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -80,7 +80,7 @@ export class RoomScene extends Phaser.Scene {
     // 나가는 문(오른쪽): 상점은 천막 휘장, 나머지는 돌문
     const exitDoor = this.add.image(width - 110, FLOOR_TOP, this.kind === 'shop' ? 'tent-flap' : 'door').setOrigin(0.5, 1).setScale(6).setDepth(-3);
     this.exitX = exitDoor.x;
-    this.exitPrompt = createKeyPrompt(this, '나가기', '다음 스테이지로');
+    this.exitPrompt = createKeyPrompt(this, '나가기', this.kind !== 'boss' && isChapterEnd(this.level) ? '단락 보스에게' : '다음 스테이지로');
 
     this.player = new Player(this, 120, FLOOR_TOP - 60);
     const knight = this.player.sprite;
@@ -110,7 +110,7 @@ export class RoomScene extends Phaser.Scene {
     cam.setBounds(0, WORLD_BOTTOM - viewH - 200, width, viewH + 200);
     cam.startFollow(knight, true, 0.12, 0.12);
     cam.fadeIn(400, 0, 0, 0);
-    this.registry.set('where', ROOM_NAMES[this.kind]);
+    this.registry.set('where', this.kind === 'boss' ? `${chapterOf(this.level)}단락 보스` : ROOM_NAMES[this.kind]);
   }
 
   /** 상점: 초대 용사의 후손이 운영한다. 진열대의 물건 앞에서 H로 산다. */
@@ -237,7 +237,18 @@ export class RoomScene extends Phaser.Scene {
     const x = this.width * 0.62;
     const range: [number, number] = [80, this.width - 80];
     let boss: Boss;
-    if (this.kind === 'sword') {
+    if (this.kind === 'boss') {
+      // 단락 보스: 아직 정해지지 않은 자리. 임시로 거대한 보랏빛 해골 기사를 세워 둔다.
+      // 크기가 커서 바닥에 묻히지 않게 조금 위에서 떨어뜨린다
+      boss = this.monsters.spawnBoss(1, x, FLOOR_TOP - 160, ...range, {
+        name: `${chapterOf(this.level)}단락 보스 (임시)`,
+        scale: 8,
+        hp: Math.round(80 * stageScale(this.level)),
+        tint: 0xb98cff,
+        stunMs: 200,
+        speedMul: 1.2 * tempoScale(this.level),
+      });
+    } else if (this.kind === 'sword') {
       // 검 방: 녹슨 갑옷의 해골 기사
       boss = this.monsters.spawnBoss(1, x, FLOOR_TOP, ...range, {
         name: '해골 기사',
@@ -404,7 +415,11 @@ export class RoomScene extends Phaser.Scene {
     this.leaving = true;
     this.physics.pause();
     this.cameras.main.fadeOut(500, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('game', { level: this.level + 1 }));
+    // 단락의 마지막 스테이지였다면 다음 스테이지 대신 단락 보스에게
+    const toBoss = this.kind !== 'boss' && isChapterEnd(this.level);
+    this.cameras.main.once('camerafadeoutcomplete', () =>
+      toBoss ? this.scene.start('room', { kind: 'boss', level: this.level, mob: this.mob }) : this.scene.start('game', { level: this.level + 1 }),
+    );
   }
 
   private checkDeath() {
