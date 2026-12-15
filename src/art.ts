@@ -848,6 +848,16 @@ export function createMonsterTextures(scene: Phaser.Scene) {
   paint(scene, 'jump-disc', ['...WWWWWW...', '.WWPPPPPPWW.', 'WPPPWWWWPPPW', '.WWPPPPPPWW.', '...WWWWWW...']);
   // 기절 별
   paint(scene, 'stun-star', ['..Y..', '.YOY.', 'YOOOY', '.YOY.', '..Y..']);
+  // 독침 벌: 땅에서 조금 떠서 난다(아래 네 줄은 비워 둔 공간). 오른쪽을 본다.
+  const BEE_BODY = ['..KKKKKKKK..', '.KOKOKOKKKK.', 'dKOKOKOKOEKK', '.KOKOKOKKKK.', '..KKKKKKKK..'];
+  const BEE_GAP = ['............', '............', '............', '............'];
+  const beeColors = { W: 0xffffff, P: 0xbfeaff, O: 0xf2c94c, d: 0x3a3a46, N: 0x7dff4a };
+  paint(scene, 'bee-a', ['....WW.WW...', '...WPPWPPW..', '....WWWWW...', ...BEE_BODY, ...BEE_GAP], beeColors);
+  paint(scene, 'bee-b', ['............', '..WPPW.WPPW.', '...WWWWWW...', ...BEE_BODY, ...BEE_GAP], beeColors);
+  // 공격 준비: 꽁무니를 앞으로 말아 독침을 겨눈다
+  paint(scene, 'bee-windup', ['....WW.WW...', '...WPPWPPW..', '....WWWWW...', '..KKKKKKKK..', '.KOKOKOKKKK.', '.KOKOKOKOEKK', '.KOKOKOKKKK.', '..KKKKKKKKK.', '....KOKOKNK.', '.....KKKKN..', '............', '............'], beeColors);
+  paint(scene, 'bee-stinger', ['.....N', 'KdddNN', '.....N'], beeColors);
+  scene.anims.create({ key: 'bee-fly', frames: [{ key: 'bee-a' }, { key: 'bee-b' }], frameRate: 14, repeat: -1 });
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
   paint(scene, 'essence', ['..KKK..', '.KMMMK.', 'KMWMMmK', 'KMMMMmK', 'KMMMmmK', '.KmmmK.', '..KKK..']);
 }

@@ -30,6 +30,8 @@ export interface Kind {
   /** 맞았을 때 기절 시간 */
   stunMs: number;
   essenceChance: number;
+  /** 원거리 몬스터: 이 거리 안에서 독침을 쏜다 */
+  ranged?: { range: number; speed: number };
 }
 
 export const KINDS: Kind[] = [
@@ -70,6 +72,27 @@ export const KINDS: Kind[] = [
     lunge: 160,
     stunMs: 600,
     essenceChance: 0.4,
+  },
+  {
+    // 원거리: 땅 가까이 낮게 날며 독침을 쏜다. 준비 동작 중에 때리면 끊긴다.
+    name: '독침 벌',
+    walkAnim: 'bee-fly',
+    stand: 'bee-a',
+    windup: 'bee-windup',
+    strike: 'bee-b',
+    scale: 5,
+    body: [10, 12, 1, 0],
+    hp: (l) => Math.round(5 * stageScale(l)),
+    speed: 90,
+    chaseSpeed: 140,
+    sight: 460,
+    weaponPx: 2,
+    windupMs: 550,
+    cooldownMs: 1400,
+    lunge: 0,
+    stunMs: 700,
+    essenceChance: 0.4,
+    ranged: { range: 360, speed: 430 },
   },
 ];
 
@@ -328,6 +351,7 @@ export class Monsters {
     const kind = m.getData('kind') as Kind;
     const dir = m.getData('attackDir') as number;
     this.restoreTint(m);
+    if (kind.ranged) return this.shootStinger(m, kind, dir);
     m.setData({ state: 'strike', until: this.scene.time.now + 220 });
     m.setTexture(kind.strike);
     m.setAngle(dir * 10);
@@ -358,6 +382,41 @@ export class Monsters {
       }
     };
     this.scene.events.on('update', check);
+  }
+
+  /** 독침 발사: 기사 쪽으로 곧게 날아가 맞으면 다친다(방패로 막을 수 있음). */
+  private shootStinger(m: Monster, kind: Kind, dir: number) {
+    const scene = this.scene;
+    m.setData({ state: 'strike', until: scene.time.now + 220 });
+    m.setTexture(kind.strike);
+    m.body.setVelocityX(0);
+    const b = m.getBounds();
+    const sx = b.centerX + dir * b.width * 0.45;
+    const sy = b.top + b.height * 0.45;
+    const target = this.player.center;
+    const ang = Phaser.Math.Clamp(Math.atan2(target.y - sy, Math.abs(target.x - sx)), -0.5, 0.5);
+    const speed = kind.ranged!.speed;
+    const vx = Math.cos(ang) * speed * dir;
+    const vy = Math.sin(ang) * speed;
+    const sting = scene.add.image(sx, sy, 'bee-stinger').setScale(kind.scale).setFlipX(dir < 0).setRotation(ang * dir).setDepth(6);
+    const born = scene.time.now;
+    const step = (_t: number, delta: number) => {
+      if (!sting.active) return scene.events.off('update', step);
+      sting.x += (vx * delta) / 1000;
+      sting.y += (vy * delta) / 1000;
+      const p = this.player.sprite.body;
+      if (Phaser.Geom.Intersects.RectangleToRectangle(sting.getBounds(), new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
+        if (this.player.hurt(sting.x - dir * 20)) this.onPlayerHurt();
+        sting.destroy();
+        return scene.events.off('update', step);
+      }
+      if (scene.time.now - born > 1600) {
+        sting.destroy();
+        scene.events.off('update', step);
+      }
+    };
+    scene.events.on('update', step);
+    scene.events.once('shutdown', () => scene.events.off('update', step));
   }
 
   update() {
@@ -427,17 +486,22 @@ export class Monsters {
             m.setData('state', 'patrol');
             break;
           }
-          const reach = attackBoxOf(kind).reach;
-          if (Math.abs(dx) < reach + 20 && dy < 110 && now >= m.getData('nextAttack')) {
+          const reach = kind.ranged ? kind.ranged.range : attackBoxOf(kind).reach;
+          if (Math.abs(dx) < reach + 20 && dy < (kind.ranged ? 170 : 110) && now >= m.getData('nextAttack')) {
             this.startWindup(m, dir);
             break;
           }
-          if (Math.abs(dx) < reach * 0.6) {
+          // 원거리 몬스터는 사거리 안이면 더 다가오지 않고 그 자리에서 노린다
+          if (Math.abs(dx) < reach * (kind.ranged ? 0.85 : 0.6)) {
             // 너무 가까우면 멈춰서 기다린다
             m.body.setVelocityX(0);
             m.setFlipX(dir < 0);
-            m.anims.stop();
-            m.setTexture(kind.stand);
+            // 벌은 제자리에서도 날갯짓을 멈추지 않는다
+            if (kind.ranged) m.play(kind.walkAnim, true);
+            else {
+              m.anims.stop();
+              m.setTexture(kind.stand);
+            }
           } else {
             this.walk(m, dir, kind.chaseSpeed, true);
             // 기사가 위(발판·높은 땅)에 있고 가까우면 뛰어오른다
