@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { GhostKnight } from '../ghost';
-import { KINDS, Monsters, stageScale } from '../monsters';
+import { KINDS, Monsters } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
 import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
@@ -210,8 +210,8 @@ export class GameScene extends Phaser.Scene {
   private spawnMonsters() {
     const lastCol = this.stage.cols - 12;
     const runs = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 4 && r.col >= 6 && r.col + r.cols <= lastCol);
-    // 기본 15마리, 스테이지마다 1.1배씩 많아진다
-    const count = Math.min(runs.length * 9, Math.round(15 * stageScale(this.level)));
+    // 기본 20마리, 스테이지마다 1.2배씩 많아진다(체력은 1.1배)
+    const count = Math.round(20 * 1.2 ** (this.level - 1));
     for (let i = 0; i < count && runs.length; i++) {
       const run = runs[i % runs.length];
       const minX = (run.col + 0.5) * TILE;
