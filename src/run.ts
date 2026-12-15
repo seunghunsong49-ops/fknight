@@ -34,6 +34,33 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   gold: '골드 방',
 };
 
+/** 등급: C(흰색) < B(초록) < A(파랑) < S(보라). 보라색이 항상 가장 좋다. */
+export type Grade = 'C' | 'B' | 'A' | 'S';
+export const GRADES: Grade[] = ['C', 'B', 'A', 'S'];
+export const GRADE_COLORS: Record<Grade, number> = { C: 0xffffff, B: 0x4cd964, A: 0x3b8cff, S: 0xb36bff };
+export const GRADE_CSS: Record<Grade, string> = { C: '#ffffff', B: '#4cd964', A: '#3b8cff', S: '#b36bff' };
+
+export const SWORD_GRADES: Record<string, Grade> = {
+  '나무 검': 'C',
+  '녹슨 검': 'C',
+  '강철 검': 'B',
+  '기사의 장검': 'A',
+  '룬이 새겨진 검': 'A',
+  '용살자의 대검': 'S',
+};
+
+export const ITEM_GRADES: Record<string, Grade> = {
+  '체력 물약': 'C',
+  '가죽 방패': 'C',
+  '행운의 부적': 'B',
+  '강철 투구': 'B',
+  '민첩의 장화': 'B',
+  '수호의 반지': 'A',
+  '성수 한 병': 'S',
+};
+
+export const gradeOf = (name: string): Grade => SWORD_GRADES[name] ?? ITEM_GRADES[name] ?? 'C';
+
 export const SWORDS: Sword[] = [
   { name: '녹슨 검', atk: 2 },
   { name: '강철 검', atk: 4 },
@@ -80,24 +107,24 @@ export const SWORD_DESC: Record<string, string> = {
   '용살자의 대검': '전설 속 용을 베었다는 거대한 검.',
 };
 
-/** 스킬 3개. 효과는 다음 작업에서 붙인다. */
+/** 스킬 3개(U, I, O). */
 export const SKILLS = [
   {
-    key: 'Y',
+    key: 'U',
     name: '돌진 베기',
     icon: 'skill-dash',
-    desc: '바라보는 방향으로 3칸가량 빠르게 돌진하며, 지나가는 길의 적을 모두 벤다. 구덩이를 건널 때도 쓸 수 있다.',
+    desc: '바라보는 방향으로 3칸가량 빠르게 돌진하며, 지나가는 길의 적을 모두 벤다(기본 공격의 2배 피해). 돌진하는 동안은 맞지 않는다.',
     cooldown: 4,
   },
   {
-    key: 'U',
+    key: 'I',
     name: '방패 막기',
     icon: 'item-shield',
     desc: '1.5초 동안 방패를 들어 모든 공격을 막는다. 막는 동안에는 이동이 느려진다.',
     cooldown: 8,
   },
   {
-    key: 'I',
+    key: 'O',
     name: '회전 베기',
     icon: 'skill-whirl',
     desc: '몸을 크게 돌려 주변의 적을 모두 벤다. 기본 공격의 3배 피해를 준다.',
@@ -116,11 +143,25 @@ export function rollDrop(kind: RoomKind, level: number): Drop {
     const tier = Phaser.Math.Clamp(Math.floor((level - 1) / 2) + Phaser.Math.Between(-1, 1), 0, SWORDS.length - 1);
     return { type: 'sword', sword: SWORDS[tier] };
   }
-  return { type: 'item', name: Phaser.Utils.Array.GetRandom(ITEMS) };
+  // 등급별 확률: 깊은 스테이지일수록 좋은 등급이 잘 나온다
+  const bonus = Math.min(level - 1, 8) * 2;
+  const weights: Record<Grade, number> = { C: Math.max(20, 50 - bonus * 2), B: 30, A: 15 + bonus, S: 5 + bonus / 2 };
+  let r = Math.random() * GRADES.reduce((t, g) => t + weights[g], 0);
+  let grade: Grade = 'C';
+  for (const g of GRADES) {
+    r -= weights[g];
+    if (r <= 0) {
+      grade = g;
+      break;
+    }
+  }
+  const pool = ITEMS.filter((n) => ITEM_GRADES[n] === grade);
+  return { type: 'item', name: Phaser.Utils.Array.GetRandom(pool.length ? pool : ITEMS) };
 }
 
 export const dropIcon = (drop: Drop) => (drop.type === 'sword' ? 'item-sword' : ITEM_ICONS[drop.name]);
 export const dropName = (drop: Drop) => (drop.type === 'sword' ? drop.sword.name : drop.name);
+export const dropGrade = (drop: Drop) => gradeOf(dropName(drop));
 
 /** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. */
 export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string } {

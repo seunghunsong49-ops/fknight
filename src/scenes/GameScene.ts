@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { GhostKnight } from '../ghost';
 import { KINDS, Monsters } from '../monsters';
+import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
-import { GHOST_CHANCE, RoomKind, getRun, newRun } from '../run';
+import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
@@ -22,6 +23,8 @@ export class GameScene extends Phaser.Scene {
   private clearing = false;
   /** 이 스테이지의 대표 몬스터(KINDS 번호). 전리품 방 보스는 이 몬스터의 강화판. */
   private mainKind = 0;
+  /** 스테이지 끝 문: 가까이 가면 [H] 들어가기 */
+  private door?: { x: number; y: number; kind: RoomKind; prompt: Phaser.GameObjects.Container };
 
   constructor() {
     super('game');
@@ -49,10 +52,13 @@ export class GameScene extends Phaser.Scene {
     this.essence = new EssenceDrops(this, solids, this.player);
     this.mainKind = this.level === 1 ? 0 : Phaser.Math.Between(0, KINDS.length - 1);
     this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath(), this.mainKind);
-    this.player.onAttack = (hitbox, hitSet) => this.monsters.hit(hitbox, hitSet);
+    this.player.onAttack = (hitbox, hitSet, mult) => this.monsters.hit(hitbox, hitSet, mult);
     this.spawnMonsters();
-    this.placeRoomDoors(knight);
+    this.placeRoomDoors();
     this.ghost = undefined;
+    this.input.keyboard!.on('keydown-H', () => {
+      if (this.door?.prompt.visible) this.enterRoom(this.door.kind);
+    });
     if (Math.random() < GHOST_CHANCE) this.spawnGhost();
 
     this.physics.world.setBounds(0, -2000, worldWidth, WORLD_BOTTOM + 2400);
@@ -82,11 +88,11 @@ export class GameScene extends Phaser.Scene {
   spawnGhostNearPlayer() {
     if (this.ghost && !this.ghost.finished) return;
     const knight = this.player.sprite;
-    this.ghost = new GhostKnight(this, knight.x + 160 * (knight.flipX ? -1 : 1), knight.body.bottom, this.player);
+    this.ghost = new GhostKnight(this, knight.x + 110 * (knight.flipX ? -1 : 1), knight.body.bottom, this.player);
   }
 
   /** 스테이지 끝에 돌문 하나를 세우고, 문 꼭대기 돌에 들어갈 방의 그림을 박아 넣는다. */
-  private placeRoomDoors(knight: Phaser.GameObjects.GameObject) {
+  private placeRoomDoors() {
     // 스테이지 끝에는 문이 하나: 어떤 방으로 이어지는지는 무작위
     const kind = Phaser.Utils.Array.GetRandom(ROOM_ORDER);
     [this.stage.exits[1]].forEach((exit) => {
@@ -95,9 +101,8 @@ export class GameScene extends Phaser.Scene {
       const icon = this.add.image(exit.x, top + 24, ROOM_ICONS[kind]);
       icon.setScale(34 / icon.height);
 
-      const doorway = this.add.zone(exit.x, exit.y - 40, 24, 80);
-      this.physics.add.existing(doorway, true);
-      this.physics.add.overlap(knight, doorway, () => this.enterRoom(kind));
+      const prompt = createKeyPrompt(this, '들어가기', ROOM_NAMES[kind]);
+      this.door = { x: exit.x, y: exit.y, kind, prompt };
     });
   }
 
@@ -172,6 +177,13 @@ export class GameScene extends Phaser.Scene {
     this.monsters.update();
     this.essence.update();
     this.ghost?.update();
+    // 문 앞에 서면 [H] 들어가기
+    const d = this.door;
+    if (d) {
+      const k = this.player.sprite;
+      const near = Math.abs(k.x - d.x) < 70 && Math.abs(k.body.bottom - d.y) < 40;
+      d.prompt.setVisible(near).setPosition(d.x, d.y - 210);
+    }
   }
 
   /** 처음과 끝(돌문 앞)을 뺀 땅 구간에 몬스터를 흩어 놓는다. 깊은 스테이지일수록 많다. */

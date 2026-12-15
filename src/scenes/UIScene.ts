@@ -3,7 +3,7 @@ import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, SWORDS, SWORD_DESC, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -39,6 +39,7 @@ export class UIScene extends Phaser.Scene {
   private bagText!: Phaser.GameObjects.Text;
   private essenceText!: Phaser.GameObjects.Text;
   private auraSlot!: Phaser.GameObjects.Graphics;
+  private cdSlots: { key: string; x: number; y: number; total: number; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text }[] = [];
   private auraIcon!: Phaser.GameObjects.Image;
   private auraText!: Phaser.GameObjects.Text;
   private portrait!: Phaser.GameObjects.Image;
@@ -55,7 +56,7 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setShadow(2, 2, '#1d3f75', 0);
     this.add
-      .text(16, 12, 'A/D 이동  W 점프  J 공격  S 검기  H 줍기  TAB 정보', { ...FONT, fontSize: '14px', color: '#ffffff' })
+      .text(16, 12, 'A/D 이동  W 점프(2단)  K 공격  J 대쉬  U·I·O 스킬  S 검기  H 줍기·들어가기  TAB 정보', { ...FONT, fontSize: '14px', color: '#ffffff' })
       .setShadow(1, 1, '#1d3f75', 0)
       .setAlpha(0.85);
 
@@ -109,8 +110,8 @@ export class UIScene extends Phaser.Scene {
     c.add(this.add.image(250, 22, 'essence').setScale(3));
     this.essenceText = this.add.text(264, 12, '', { ...FONT, fontSize: '17px', color: '#d9b3ff', fontStyle: 'bold' });
     c.add(this.essenceText);
-    c.add(this.add.image(340, 22, 'item-amulet').setScale(2));
-    this.bagText = this.add.text(354, 12, '', { ...FONT, fontSize: '17px', color: '#e8e2cf', fontStyle: 'bold' });
+    c.add(this.add.image(380, 22, 'item-amulet').setScale(2));
+    this.bagText = this.add.text(394, 12, '', { ...FONT, fontSize: '17px', color: '#e8e2cf', fontStyle: 'bold' });
     c.add(this.bagText);
 
     const hpBack = this.add.graphics();
@@ -140,6 +141,12 @@ export class UIScene extends Phaser.Scene {
       cap.lineStyle(2, 0x5a6270).strokeRect(x + 44, y + 44, 22, 22);
       c.add(cap);
       c.add(this.add.text(x + 55, y + 55, skill.key, { ...FONT, fontSize: '14px', color: '#2a2f38', fontStyle: 'bold' }).setOrigin(0.5));
+      // 쿨타임: 남은 비율만큼 어둡게 덮고 남은 초를 띄운다
+      const cd = this.add.graphics();
+      const cdText = this.add.text(x + 31, y + 28, '', { ...FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setShadow(2, 2, '#000', 0);
+      c.add(cd);
+      c.add(cdText);
+      this.cdSlots.push({ key: skill.key, x, y, total: skill.cooldown * 1000, g: cd, t: cdText });
     });
 
     // 4번째 칸: 검기(S). 최종 각성 전에는 잠겨 있고, 적 처치 수만큼 아래에서부터 차오른다.
@@ -324,18 +331,20 @@ export class UIScene extends Phaser.Scene {
   private drawWeapon({ c, W, top }: Body, run: ReturnType<typeof getRun>) {
     const frame = this.add.graphics();
     frame.fillStyle(0x2a2733).fillRoundedRect(30, top, 150, 150, 10);
-    frame.lineStyle(3, GOLD).strokeRoundedRect(30, top, 150, 150, 10);
+    const grade = gradeOf(run.sword.name);
+    frame.lineStyle(5, GRADE_COLORS[grade]).strokeRoundedRect(30, top, 150, 150, 10);
     c.add(frame);
     c.add(this.add.image(105, top + 75, 'item-sword').setScale(9));
 
     const x = 210;
-    this.txt(c, x, top, run.sword.name, '#ffffff', 24, 0, true);
+    const nameText = this.txt(c, x, top, run.sword.name, GRADE_CSS[grade], 24, 0, true);
+    this.txt(c, x + nameText.width + 12, top + 6, `${grade} 등급`, GRADE_CSS[grade], 15, 0, true);
     this.txt(c, x, top + 38, SWORD_DESC[run.sword.name] ?? '', '#9a9488', 14, W - x - 30);
     const info: [string, string][] = [
       ['검 공격력', `${run.sword.atk}`],
       ['한 방 피해', `${swordDamage(run)}`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초에 1번`],
-      ['사거리', '앞쪽 약 1.5칸'],
+      ['사거리', '검 길이만큼 (각성해 검이 커지면 늘어난다)'],
     ];
     info.forEach(([k, v], i) => {
       this.txt(c, x, top + 74 + i * 26, k, '#ffe680', 15, 0, true);
@@ -344,16 +353,18 @@ export class UIScene extends Phaser.Scene {
 
     // 검 등급표: 지금 검보다 좋은 검은 아직 모르는 것으로 표시
     const y0 = top + 190;
-    this.txt(c, 30, y0, '검 등급', '#ffe680', 17, 0, true);
-    this.txt(c, 120, y0 + 2, '더 좋은 검은 검 방의 보스가 떨어뜨린다. 지금보다 약한 검을 주우면 자동으로 팔아 골드가 된다.', '#9a9488', 13, W - 150);
+    this.txt(c, 30, y0, '검 목록', '#ffe680', 17, 0, true);
+    this.txt(c, 120, y0 + 2, '등급: C 흰색 < B 초록 < A 파랑 < S 보라. 더 좋은 검은 검 방의 보스가 떨어뜨린다. 지금보다 약한 검을 주우면 자동으로 팔아 골드가 된다.', '#9a9488', 13, W - 150);
     const all = [{ name: '나무 검', atk: 1 }, ...SWORDS];
     all.forEach((sw, i) => {
       const y = y0 + 46 + i * 28;
       const known = sw.atk <= run.sword.atk;
       const current = sw.name === run.sword.name;
       this.txt(c, 40, y, current ? '▶' : '', '#ffe680', 15);
-      this.txt(c, 64, y, known ? sw.name : '???', current ? '#ffffff' : known ? '#c9c2b0' : '#5a5560', 15, 0, current);
-      this.txt(c, 260, y, known ? `공격력 ${sw.atk}` : '', '#9a9488', 14);
+      const g = gradeOf(sw.name);
+      this.txt(c, 64, y, g, known ? GRADE_CSS[g] : '#5a5560', 15, 0, true);
+      this.txt(c, 90, y, known ? sw.name : '???', known ? GRADE_CSS[g] : '#5a5560', 15, 0, current);
+      this.txt(c, 280, y, known ? `공격력 ${sw.atk}` : '', '#9a9488', 14);
     });
   }
 
@@ -366,7 +377,7 @@ export class UIScene extends Phaser.Scene {
           ? '준비 완료! S를 누르면 발동'
           : `적 처치 ${kills} / ${SWORD_AURA_KILLS}`;
     const list = [
-      ...SKILLS.map((sk) => ({ ...sk, cdText: `재사용 대기 ${sk.cooldown}초`, status: '아직 사용할 수 없음 (효과 준비 중)', scale: 64 })),
+      ...SKILLS.map((sk) => ({ ...sk, cdText: `재사용 대기 ${sk.cooldown}초`, status: '키를 누르면 바로 쓴다. 쿨타임 동안은 HUD 칸이 어둡게 덮인다.', scale: 64 })),
       {
         key: 'S',
         name: '검기',
@@ -414,7 +425,8 @@ export class UIScene extends Phaser.Scene {
       const selected = name !== undefined && i === this.selectedItem;
       const slot = this.add.graphics();
       slot.fillStyle(name ? 0x2a2733 : 0x1c1a22).fillRoundedRect(x, y, size, size, 8);
-      slot.lineStyle(selected ? 3 : 2, selected ? GOLD : 0x4a4652).strokeRoundedRect(x, y, size, size, 8);
+      // 테두리 색 = 등급 색(C 흰색, B 초록, A 파랑, S 보라). 고른 칸은 더 두껍게.
+      slot.lineStyle(selected ? 5 : 3, name ? GRADE_COLORS[gradeOf(name)] : 0x4a4652).strokeRoundedRect(x, y, size, size, 8);
       c.add(slot);
       if (!name) continue;
       c.add(this.add.image(x + size / 2, y + size / 2, ITEM_ICONS[name] ?? 'coin').setScale(5));
@@ -431,15 +443,34 @@ export class UIScene extends Phaser.Scene {
     const name = run.items[this.selectedItem];
     if (!name) {
       this.txt(c, dx, top + 40, '아직 전리품이 없다.', '#ffffff', 18, 0, true);
-      this.txt(c, dx, top + 76, '전리품 방의 보스(해골 기사)를 쓰러뜨리면 떨어뜨린다. 가까이 가서 H로 줍는다.', '#9a9488', 14, W - dx - 30);
+      this.txt(c, dx, top + 76, '전리품 방의 보스를 쓰러뜨리면 떨어뜨린다. 가까이 가서 H로 줍는다.', '#9a9488', 14, W - dx - 30);
     } else {
-      c.add(this.add.image(dx + 40, top + 76, ITEM_ICONS[name] ?? 'coin').setScale(8));
-      this.txt(c, dx + 100, top + 50, name, '#ffffff', 22, 0, true);
-      this.txt(c, dx + 100, top + 84, `${this.selectedItem + 1}번 칸`, '#9a9488', 13);
+      const g = gradeOf(name);
+      const box = this.add.graphics();
+      box.fillStyle(0x2a2733).fillRoundedRect(dx, top + 36, 80, 80, 8);
+      box.lineStyle(4, GRADE_COLORS[g]).strokeRoundedRect(dx, top + 36, 80, 80, 8);
+      c.add(box);
+      c.add(this.add.image(dx + 40, top + 76, ITEM_ICONS[name] ?? 'coin').setScale(6));
+      this.txt(c, dx + 100, top + 50, name, GRADE_CSS[g], 22, 0, true);
+      this.txt(c, dx + 100, top + 84, `${g} 등급 · ${this.selectedItem + 1}번 칸`, '#9a9488', 13);
       this.txt(c, dx, top + 140, ITEM_DESC[name] ?? '', '#c9c2b0', 15, W - dx - 30);
       this.txt(c, dx, top + 220, '효과는 성장 단계에서 붙을 예정이다.', '#7a7480', 12);
     }
     this.txt(c, 30, top + 34 + 3 * (size + gap) + 6, '칸을 눌러 자세히 보기 · 체력 물약은 줍는 즉시 마셔서 칸을 쓰지 않는다.', '#7a7480', 12);
+  }
+
+  update() {
+    const cds = (this.registry.get('skillCd') as Record<string, number> | undefined) ?? {};
+    const now = performance.now();
+    for (const slot of this.cdSlots) {
+      const left = (cds[slot.key] ?? 0) - now;
+      slot.g.clear();
+      if (left > 0) {
+        const h = 62 * Math.min(1, left / slot.total);
+        slot.g.fillStyle(0x000000, 0.6).fillRect(slot.x, slot.y + 62 - h, 62, h);
+        slot.t.setText(`${Math.ceil(left / 1000)}`);
+      } else slot.t.setText('');
+    }
   }
 
   private buildTouchButtons() {
@@ -457,6 +488,7 @@ export class UIScene extends Phaser.Scene {
     const left = makeButton('◀', 'left');
     const right = makeButton('▶', 'right');
     const attack = makeButton('공격', 'attack');
+    const dash = makeButton('대쉬', 'dash');
     const jump = makeButton('점프', 'jump');
     const aura = makeButton('검기', 'aura');
     const info = this.add
@@ -470,6 +502,7 @@ export class UIScene extends Phaser.Scene {
       attack.setPosition(width - 160, height - 140);
       jump.setPosition(width - 100, height - 76);
       aura.setPosition(width - 270, height - 140);
+      dash.setPosition(width - 380, height - 76);
       info.setPosition(width - 80, 12);
     };
     place();

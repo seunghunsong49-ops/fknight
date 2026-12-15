@@ -19,16 +19,14 @@ export interface Kind {
   chaseSpeed: number;
   /** 기사를 알아차리는 거리(px) */
   sight: number;
-  /** 이 거리 안이면 공격을 시작한다(px) */
-  reach: number;
+  /** 무기 길이(그림 픽셀). 공격 범위 = (몸 절반 + 무기 길이) × 크기 */
+  weaponPx: number;
   /** 공격 준비 시간: 이 동안 피하거나 먼저 때려 끊을 수 있다 */
   windupMs: number;
   /** 공격 후 다시 공격하기까지 */
   cooldownMs: number;
   /** 공격할 때 앞으로 뛰어드는 속도 */
   lunge: number;
-  /** 공격 판정 상자(몸 중심 앞쪽) */
-  attackBox: { w: number; h: number };
   /** 맞았을 때 기절 시간 */
   stunMs: number;
   essenceChance: number;
@@ -47,11 +45,10 @@ export const KINDS: Kind[] = [
     speed: 70,
     chaseSpeed: 150,
     sight: 360,
-    reach: 85,
+    weaponPx: 3,
     windupMs: 450,
     cooldownMs: 900,
     lunge: 260,
-    attackBox: { w: 80, h: 60 },
     stunMs: 700,
     essenceChance: 0.05,
   },
@@ -67,11 +64,10 @@ export const KINDS: Kind[] = [
     speed: 50,
     chaseSpeed: 110,
     sight: 320,
-    reach: 95,
+    weaponPx: 8,
     windupMs: 600,
     cooldownMs: 1200,
     lunge: 160,
-    attackBox: { w: 100, h: 90 },
     stunMs: 600,
     essenceChance: 0.05,
   },
@@ -86,11 +82,16 @@ export interface BossOptions {
   /** 보스는 기절이 짧다 */
   stunMs: number;
   speedMul: number;
-  /** 공격 상자·사거리 배율 */
-  sizeMul: number;
 }
 
 type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+
+/** 무기 길이로 정한 공격 범위(px): 몸 중심에서 무기 끝까지, 위아래로는 무기 길이의 두 배쯤 */
+export function attackBoxOf(kind: Kind) {
+  const w = (kind.body[0] / 2 + kind.weaponPx + 1) * kind.scale;
+  const h = (kind.weaponPx * 2 + 6) * kind.scale;
+  return { w, h, reach: w * 0.9 };
+}
 type State = 'patrol' | 'chase' | 'windup' | 'strike' | 'recover' | 'stun';
 
 /**
@@ -133,8 +134,6 @@ export class Monsters {
       speed: base.speed * opts.speedMul,
       chaseSpeed: base.chaseSpeed * opts.speedMul,
       sight: 99999,
-      reach: base.reach * opts.sizeMul,
-      attackBox: { w: base.attackBox.w * opts.sizeMul, h: base.attackBox.h * opts.sizeMul },
       stunMs: opts.stunMs,
       essenceChance: 0,
     };
@@ -166,14 +165,14 @@ export class Monsters {
 
   /** 기사의 공격 판정. 맞은 몬스터가 있으면 true. */
   /** hitSet: 검기처럼 날아가며 여러 번 판정하는 공격이 같은 적을 두 번 때리지 않도록 기록한다. */
-  hit(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) {
+  hit(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1) {
     const run = getRun(this.scene.registry);
     let any = false;
     for (const m of this.group.getChildren() as Monster[]) {
       if (m.getData('dead') || hitSet?.has(m) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, m.getBounds())) continue;
       hitSet?.add(m);
       any = true;
-      const damage = swordDamage(run);
+      const damage = swordDamage(run) * mult;
       m.setData('hp', m.getData('hp') - damage);
       m.setTint(0xff7070);
       this.scene.time.delayedCall(120, () => m.active && !m.getData('dead') && this.restoreTint(m));
@@ -294,10 +293,11 @@ export class Monsters {
 
     const b = m.getBounds();
     const cy = b.centerY;
-    const box = new Phaser.Geom.Rectangle(dir > 0 ? b.centerX : b.centerX - kind.attackBox.w, cy - kind.attackBox.h / 2, kind.attackBox.w, kind.attackBox.h);
+    const ab = attackBoxOf(kind);
+    const box = new Phaser.Geom.Rectangle(dir > 0 ? b.centerX : b.centerX - ab.w, cy - ab.h / 2, ab.w, ab.h);
     const slash = this.scene.add
-      .image(dir > 0 ? b.right + 10 : b.left - 10, cy, 'slash')
-      .setScale((kind.attackBox.h / 18) * 0.9)
+      .image(b.centerX + dir * ab.w * 0.7, cy, 'slash')
+      .setScale((ab.h / 18) * 0.9)
       .setFlipX(dir < 0)
       .setTint(0xff6a50)
       .setDepth(6);
@@ -385,11 +385,12 @@ export class Monsters {
             m.setData('state', 'patrol');
             break;
           }
-          if (Math.abs(dx) < kind.reach && dy < 110 && now >= m.getData('nextAttack')) {
+          const reach = attackBoxOf(kind).reach;
+          if (Math.abs(dx) < reach + 20 && dy < 110 && now >= m.getData('nextAttack')) {
             this.startWindup(m, dir);
             break;
           }
-          if (Math.abs(dx) < kind.reach * 0.6) {
+          if (Math.abs(dx) < reach * 0.6) {
             // 너무 가까우면 멈춰서 기다린다
             m.body.setVelocityX(0);
             m.setFlipX(dir < 0);

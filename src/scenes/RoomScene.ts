@@ -3,7 +3,7 @@ import { EssenceDrops } from '../essence';
 import { KINDS, Monsters } from '../monsters';
 import { Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { ROOM_NAMES, RoomKind, addKill, applyDrop, dropIcon, dropName, newRun, rollDrop, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -89,7 +89,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.kind === 'gold') this.placePiles();
     else this.spawnBoss();
 
-    this.player.onAttack = (hitbox, hitSet) => this.handleAttack(hitbox, hitSet);
+    this.player.onAttack = (hitbox, hitSet, mult) => this.handleAttack(hitbox, hitSet, mult);
 
     const cam = this.cameras.main;
     const viewH = Math.max(this.scale.height, 600);
@@ -120,7 +120,6 @@ export class RoomScene extends Phaser.Scene {
         hp: 12 + this.level * 6,
         stunMs: 300,
         speedMul: 1 + this.level * 0.08,
-        sizeMul: 1.5,
       });
     } else {
       // 전리품 방: 이 스테이지 대표 몬스터의 강화판(크고 붉고 단단하다)
@@ -132,7 +131,6 @@ export class RoomScene extends Phaser.Scene {
         tint: 0xff9c8a,
         stunMs: 350,
         speedMul: 1.25,
-        sizeMul: 1.6,
       });
     }
     boss.setFlipX(true);
@@ -144,7 +142,7 @@ export class RoomScene extends Phaser.Scene {
       .setShadow(2, 2, '#000000', 0);
   }
 
-  private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) {
+  private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>, mult = 1) {
     for (const pile of this.piles) {
       if (pile.hits <= 0 || hitSet?.has(pile) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, pile.image.getBounds())) continue;
       hitSet?.add(pile);
@@ -159,7 +157,7 @@ export class RoomScene extends Phaser.Scene {
       }
     }
 
-    this.monsters.hit(hitbox, hitSet);
+    this.monsters.hit(hitbox, hitSet, mult);
   }
 
   private burstCoins(x: number, y: number, n: number) {
@@ -206,7 +204,13 @@ export class RoomScene extends Phaser.Scene {
     this.physics.add.collider(item, this.ground);
     item.setCollideWorldBounds(true);
 
-    const prompt = this.createPickupPrompt(dropName(drop));
+    const grade = dropGrade(drop);
+    // 등급 테두리: 아이템 뒤에 등급 색 틀과 은은한 빛
+    const frame = this.add.graphics().setDepth(3);
+    const glow = this.add.circle(x, y, 46, GRADE_COLORS[grade], 0.22).setDepth(3);
+    this.tweens.add({ targets: glow, scale: 1.25, alpha: 0.1, yoyo: true, repeat: -1, duration: 700 });
+    const prompt = this.createPickupPrompt(`[${grade}] ${dropName(drop)}`);
+    ((prompt.list[3] as Phaser.GameObjects.Text) ?? undefined)?.setColor(GRADE_CSS[grade]);
     let picked = false;
     const pick = () => {
       if (picked || !prompt.visible) return;
@@ -217,6 +221,8 @@ export class RoomScene extends Phaser.Scene {
       }
       picked = true;
       prompt.destroy();
+      frame.destroy();
+      glow.destroy();
       this.tweens.add({
         targets: item,
         x: this.player.sprite.x,
@@ -244,6 +250,9 @@ export class RoomScene extends Phaser.Scene {
       }
       const near = landedAt > 0 && Phaser.Math.Distance.Between(item.x, item.y, this.player.sprite.x, this.player.sprite.y) < 110;
       prompt.setVisible(near).setPosition(item.x, item.y - 70);
+      const half = (item.displayWidth + 16) / 2;
+      frame.clear().lineStyle(4, GRADE_COLORS[grade]).strokeRoundedRect(item.x - half, item.y - half, half * 2, half * 2, 6);
+      glow.setPosition(item.x, item.y);
     });
   }
 

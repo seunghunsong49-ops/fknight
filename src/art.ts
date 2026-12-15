@@ -632,6 +632,8 @@ export function createMonsterTextures(scene: Phaser.Scene) {
     '...KKKKK....', '..KNNNNNK...', '.KNNNNENKK..', 'KNKNNNNNNK..', '.KNNnKKnK...', '..KnNNNK....',
     '.KCCCCCKKKK.', 'KNCcCCCNNWWW', 'KNKCCCcKKKK.', '..KCCCCK....', '.KNK...KNK..', '.KKK...KKK..',
   ]);
+  // 2단 점프 때 발밑에 생기는 동그란 발판
+  paint(scene, 'jump-disc', ['...WWWWWW...', '.WWPPPPPPWW.', 'WPPPWWWWPPPW', '.WWPPPPPPWW.', '...WWWWWW...']);
   // 기절 별
   paint(scene, 'stun-star', ['..Y..', '.YOY.', 'YOOOY', '.YOY.', '..Y..']);
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
