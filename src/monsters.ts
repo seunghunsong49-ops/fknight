@@ -79,9 +79,10 @@ export const KINDS: Kind[] = [
     walkAnim: 'bee-fly',
     stand: 'bee-a',
     windup: 'bee-windup',
-    strike: 'bee-b',
-    scale: 5,
-    body: [10, 12, 1, 0],
+    strike: 'bee-strike',
+    // 직접 그린 73×87 그림을 그대로 쓴다(아래 14px은 떠 있는 공간)
+    scale: 1,
+    body: [44, 70, 20, 17],
     hp: (l) => Math.round(5 * stageScale(l)),
     speed: 90,
     chaseSpeed: 140,

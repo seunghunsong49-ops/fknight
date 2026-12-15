@@ -1,11 +1,25 @@
 import Phaser from 'phaser';
 import { createBossTextures, createMonsterTextures, createItemIcons, createSkillIcons, createDoorTexture, createHeartTextures, createSlashTexture, createGrassTexture, createKnightTextures, createPlatformTexture, createRoomTextures } from '../art';
 import { newRun } from '../run';
+// 직접 그린 그림(PNG)은 코드에 바로 넣어서 따로 파일을 올리지 않아도 되게 한다
+import beeA from '../sprites/bee-a.png?inline';
+import beeB from '../sprites/bee-b.png?inline';
+import beeWindup from '../sprites/bee-windup.png?inline';
+import beeStrike from '../sprites/bee-strike.png?inline';
+import beeStinger from '../sprites/bee-stinger.png?inline';
 
 /** 도트 그림을 한 번만 만들고 첫 스테이지를 시작한다. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('boot');
+  }
+
+  preload() {
+    this.load.image('bee-a', beeA);
+    this.load.image('bee-b', beeB);
+    this.load.image('bee-windup', beeWindup);
+    this.load.image('bee-strike', beeStrike);
+    this.load.image('bee-stinger', beeStinger);
   }
 
   create() {
