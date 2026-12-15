@@ -17,6 +17,12 @@ import knight0Windup from '../sprites/knight0-windup.png?inline';
 import knight0Attack from '../sprites/knight0-attack.png?inline';
 import knight0Sword from '../sprites/knight0-sword.png?inline';
 import knight0Portrait from '../sprites/knight0-portrait.png?inline';
+import knight1Stand from '../sprites/knight1-stand.png?inline';
+import knight1Walk from '../sprites/knight1-walk.png?inline';
+import knight1Windup from '../sprites/knight1-windup.png?inline';
+import knight1Attack from '../sprites/knight1-attack.png?inline';
+import knight1Sword from '../sprites/knight1-sword.png?inline';
+import knight1Portrait from '../sprites/knight1-portrait.png?inline';
 import skeletonA from '../sprites/skeleton-a.png?inline';
 import skeletonB from '../sprites/skeleton-b.png?inline';
 import skeletonWindup from '../sprites/skeleton-windup.png?inline';
@@ -38,15 +44,21 @@ export class BootScene extends Phaser.Scene {
     this.load.image('goblin-b', goblinB);
     this.load.image('goblin-windup', goblinWindup);
     this.load.image('goblin-strike', goblinStrike);
-    // 기본 기사: 서기·걷기(점프는 걷기 그림), 휘두를 때는 치켜들기·베기 그림
-    this.load.image('knight-stand-0', knight0Stand);
-    this.load.image('knight-walk-0', knight0Walk);
-    this.load.image('knight-jump-0', knight0Walk);
-    for (const pose of ['stand', 'walk', 'jump']) this.load.image(`knight-${pose}-ns-0`, knight0Attack);
-    this.load.image('knight-windup-0', knight0Windup);
-    this.load.image('knight-attack-0', knight0Attack);
-    this.load.image('knight-sword-0', knight0Sword);
-    this.load.image('portrait-0', knight0Portrait);
+    // 직접 그린 기사(견습·은빛): 서기·걷기(점프는 걷기 그림), 휘두를 때는 치켜들기·베기 그림
+    const drawnKnights = [
+      [knight0Stand, knight0Walk, knight0Windup, knight0Attack, knight0Sword, knight0Portrait],
+      [knight1Stand, knight1Walk, knight1Windup, knight1Attack, knight1Sword, knight1Portrait],
+    ];
+    drawnKnights.forEach(([stand, walk, windup, attack, sword, portrait], tier) => {
+      this.load.image(`knight-stand-${tier}`, stand);
+      this.load.image(`knight-walk-${tier}`, walk);
+      this.load.image(`knight-jump-${tier}`, walk);
+      for (const pose of ['stand', 'walk', 'jump']) this.load.image(`knight-${pose}-ns-${tier}`, attack);
+      this.load.image(`knight-windup-${tier}`, windup);
+      this.load.image(`knight-attack-${tier}`, attack);
+      this.load.image(`knight-sword-${tier}`, sword);
+      this.load.image(`portrait-${tier}`, portrait);
+    });
     this.load.image('skeleton-a', skeletonA);
     this.load.image('skeleton-b', skeletonB);
     this.load.image('skeleton-windup', skeletonWindup);
