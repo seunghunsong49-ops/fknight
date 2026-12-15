@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, SWORD_GRIP, knightKey, swordKey } from './art';
+import { AWAKENINGS, DRAWN_SWING, KNIGHT_OFFSET, KNIGHT_SCALES, KNIGHT_SIZE, KNIGHT_SIZES, SWORD_GRIP, knightKey, swordKey } from './art';
 import { touch } from './input';
 import { effectsOf, tryRevive, MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
 
@@ -66,10 +66,8 @@ export class Player {
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, knightKey('stand', 0)).setScale(KNIGHT_SCALE).setDepth(5);
+    this.sprite = scene.physics.add.sprite(x, y, knightKey('stand', 0)).setScale(KNIGHT_SCALES[0]).setDepth(5);
     this.refreshLook();
-    // 24x24 그림 안에서 원래 16x16 기사 몸통 위치에 충돌 상자를 맞춘다.
-    this.sprite.body.setSize(8, 16).setOffset(KNIGHT_OFFSET.x + 3, KNIGHT_OFFSET.y);
     this.keys = scene.input.keyboard!.addKeys('A,D,W,K,J,U,I,O,S,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     const kb = scene.input.keyboard!;
     // 키를 아주 짧게 눌러도 놓치지 않도록 키 이벤트로 바로 처리
@@ -112,25 +110,32 @@ export class Player {
     const s = this.sprite.scaleX;
     const h = this.scene.textures.get(swordKey(this.tier)).getSourceImage().height;
     const blade = h * grip.oy * s;
-    const gripFwd = (grip.gx - KNIGHT_SIZE / 2) * s;
-    const gripY = (grip.gy - KNIGHT_SIZE / 2) * s;
+    const half = KNIGHT_SIZES[this.tier] / 2;
+    const gripFwd = (grip.gx - half) * s;
+    const gripY = (grip.gy - half) * s;
     return { reach: gripFwd + blade, blade, gripFwd, gripY };
   }
 
   /** 검을 손잡이에 맞춰 놓고, 진행도에 따라 돌린다. */
   private placeSword() {
     const show = this.swinging && !this.dead;
-    this.sword.setVisible(show);
+    const drawn = DRAWN_SWING[this.tier];
+    this.sword.setVisible(show && !drawn);
     if (!show) return;
     const grip = SWORD_GRIP[this.tier];
     const s = this.sprite.scaleX;
     const a = this.swordAnim;
     const dir = a.dir;
-    const half = KNIGHT_SIZE / 2;
+    const half = KNIGHT_SIZES[this.tier] / 2;
     this.sword.setPosition(this.sprite.x + (grip.gx - half) * s * dir, this.sprite.y + (grip.gy - half) * s);
     const t = a.dur > 0 ? Math.min(1, (this.scene.time.now - a.start) / a.dur) : 1;
     const eased = 1 - (1 - t) ** 3;
     const angle = a.from + (a.to - a.from) * eased;
+    // 직접 그린 기사: 검이 뒤로 젖혀져 있으면 치켜든 그림, 앞으로 내려오면 베는 그림
+    if (drawn) {
+      this.sprite.anims.stop();
+      this.sprite.setTexture(angle < 0 ? drawn.windup : drawn.strike);
+    }
     this.sword.setFlipX(dir < 0).setAngle(angle * dir);
   }
 
@@ -606,18 +611,18 @@ export class Player {
   /** 각성 단계에 맞춰 외형을 바꾼다. 황혼의 기사(3단계)는 몸 주위에 은은한 빛. */
   refreshLook() {
     this.tier = getRun(this.scene.registry).awaken;
+    const oldH = this.sprite.displayHeight;
     this.sprite.setTexture(knightKey('stand', this.tier));
     if (!this.sword) this.sword = this.scene.add.image(0, 0, swordKey(this.tier)).setDepth(6).setVisible(false);
     const grip = SWORD_GRIP[this.tier];
     this.sword.setTexture(swordKey(this.tier)).setOrigin(grip.ox, grip.oy);
     // 커져도 발 위치(충돌 상자 아래쪽)는 그대로 두도록 위로 올린다.
-    const oldScale = this.sprite.scaleX;
-    const newScale = KNIGHT_SCALES[this.tier] ?? KNIGHT_SCALE;
-    if (oldScale !== newScale) {
-      this.sprite.setScale(newScale);
-      this.sprite.y += (KNIGHT_SIZE / 2) * (oldScale - newScale);
-      this.sprite.body?.updateFromGameObject();
-    }
+    this.sprite.setScale(KNIGHT_SCALES[this.tier]);
+    this.sprite.y += (oldH - this.sprite.displayHeight) / 2;
+    // 24x24 그림의 16x16 기사 몸통 위치에 충돌 상자를 맞춘다(판 크기가 다르면 같은 비율로).
+    const k = KNIGHT_SIZES[this.tier] / KNIGHT_SIZE;
+    this.sprite.body.setSize(8 * k, 16 * k).setOffset((KNIGHT_OFFSET.x + 3) * k, KNIGHT_OFFSET.y * k);
+    this.sprite.body.updateFromGameObject();
     this.sword.setScale(this.sprite.scaleX);
   }
 
