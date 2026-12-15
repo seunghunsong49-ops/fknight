@@ -772,20 +772,6 @@ export function createSkillIcons(scene: Phaser.Scene) {
   ]);
 }
 
-const GOBLIN_TOP = [
-  '...KKKKK....',
-  '..KNNNNNK...',
-  '.KNNNNENKK..',
-  'KNKNNNNNNK..',
-  '.KNNnKKnK...',
-  '..KnNNNK....',
-  '.KCCCCCK.K..',
-  'KNCcCCCKNWK.',
-  'KNKCCCcKKK..',
-  '..KCCCCK....',
-];
-
-/** 일반 몬스터: 고블린(12x12) + 몬스터의 정수(7x7). 해골 병사는 보스 그림을 작게 쓴다. */
 /** 의문의 기사: 두건을 쓴 반투명 혼령 기사. 아래는 발 대신 너덜너덜한 옷자락. */
 const GHOST_KNIGHT = [
   '.......KKKK.......',
@@ -832,18 +818,7 @@ export function createMonsterTextures(scene: Phaser.Scene) {
     { K: 0x7fdcff, P: 0xbfeaff, W: 0xffffff },
   );
   paint(scene, 'ghost-knight', GHOST_KNIGHT, GHOST_COLORS);
-  paint(scene, 'goblin-a', [...GOBLIN_TOP, '..KNK.KNK...', '..KKK.KKK...']);
-  paint(scene, 'goblin-b', [...GOBLIN_TOP, '.KNK...KNK..', '.KKK...KKK..']);
-  // 공격 준비: 단검을 머리 위로 치켜든다
-  paint(scene, 'goblin-windup', [
-    '...KKKKK..K.', '..KNNNNNKKWK', '.KNNNNENKKWK', 'KNKNNNNNNKNK', '.KNNnKKnKKNK', '..KnNNNKKNK.',
-    '.KCCCCCKNK..', 'KNCcCCCKK...', 'KNKCCCcK....', '..KCCCCK....', '..KNK.KNK...', '..KKK.KKK...',
-  ]);
-  // 공격: 단검을 앞으로 찌른다
-  paint(scene, 'goblin-strike', [
-    '...KKKKK....', '..KNNNNNK...', '.KNNNNENKK..', 'KNKNNNNNNK..', '.KNNnKKnK...', '..KnNNNK....',
-    '.KCCCCCKKKK.', 'KNCcCCCNNWWW', 'KNKCCCcKKKK.', '..KCCCCK....', '.KNK...KNK..', '.KKK...KKK..',
-  ]);
+  // 고블린 그림은 직접 그린 PNG(src/sprites, BootScene에서 불러옴)
   // 2단 점프 때 발밑에 생기는 동그란 발판
   paint(scene, 'jump-disc', ['...WWWWWW...', '.WWPPPPPPWW.', 'WPPPWWWWPPPW', '.WWPPPPPPWW.', '...WWWWWW...']);
   // 기절 별
