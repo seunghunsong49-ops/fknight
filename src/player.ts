@@ -706,12 +706,6 @@ export class Player {
     this.nextAttack = now + ATTACK_COOLDOWN * fx.attackCd;
 
     const dir = this.facing;
-    // 저격수의 활: 휘두르면서 관통 화살도 함께 쏜다
-    if (fx.bow) {
-      const { x, y } = this.center;
-      const arrow = this.scene.add.image(x + dir * 30, y - 8, 'arrow').setScale(4).setFlipX(dir < 0);
-      this.projectile({ obj: arrow, vx: dir * 1300, life: 700, mult: 0.7, glow: false, shrink: 1 });
-    }
     // 검을 위로 들었다가 앞으로 내려친다. 검이 앞을 지날 때 베기 궤적이 남는다.
     this.animateSword(-80, 100, Player.SWING_MS);
     const { reach, blade, gripFwd, gripY } = this.swordReach();
@@ -728,44 +722,14 @@ export class Player {
 
     // 공격 범위 = 검이 휩쓰는 곳: 몸 앞쪽으로 칼끝까지, 위아래로는 칼날 길이만큼
     const x0 = this.sprite.x;
-    const wide = reach * fx.wideSwing;
-    const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x0 : x0 - wide, this.sprite.y + gripY - blade * fx.wideSwing, wide, blade * 1.6 * fx.wideSwing);
+    const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x0 : x0 - reach, this.sprite.y + gripY - blade, reach, blade * 1.6);
     this.onAttack?.(hitbox, new Set<object>());
     if (this.swordAuraActive) this.fireSwordWave(dir);
-    this.weaponSpecial(dir, x0 + dir * wide * 0.8, this.sprite.y + gripY);
   }
 
   /** 지금 가진 아이템과 무기의 능력. */
   get fx() {
     return effectsOf(getRun(this.scene.registry));
-  }
-
-  private swingCount = 0;
-
-  /** 무기 고유 능력: 폭발, 빛의 검기, 금빛 검기, 땅 가르기. */
-  private weaponSpecial(dir: number, tipX: number, tipY: number) {
-    const fx = this.fx;
-    const scene = this.scene;
-    this.swingCount++;
-    if (fx.bomb) {
-      scene.time.delayedCall(130, () => {
-        const boom = scene.add.circle(tipX, tipY, 30, 0xff9a3a, 0.9).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
-        const core = scene.add.circle(tipX, tipY, 16, 0xfff1b0, 1).setDepth(7);
-        scene.tweens.add({ targets: [boom, core], scale: 3.2, alpha: 0, duration: 260, onComplete: () => (boom.destroy(), core.destroy()) });
-        scene.cameras.main.shake(90, 0.004);
-        this.onAttack?.(new Phaser.Geom.Rectangle(tipX - 90, tipY - 90, 180, 180), new Set<object>(), 0.8);
-      });
-    }
-    if (fx.etherWave || fx.faithWave) {
-      const { x, y } = this.center;
-      const wave = scene.add.image(x + dir * 40, y - 6, 'sword-wave').setScale(fx.faithWave ? 5 : 4).setFlipX(dir < 0).setTint(fx.faithWave ? 0xffe27a : 0xcfe8ff);
-      this.projectile({ obj: wave, vx: dir * 1000, life: 420, mult: fx.faithWave ? 0.8 : 0.5, trail: fx.faithWave ? 0xffe27a : 0x9fd8ff });
-    }
-    if (fx.quakeEvery && this.swingCount % fx.quakeEvery === 0) {
-      const ground = this.sprite.body.bottom;
-      const wave = scene.add.image(this.sprite.x + dir * 50, ground, 'shockwave').setOrigin(0.5, 1).setScale(3).setFlipX(dir < 0).setTint(0xffb3b3);
-      this.projectile({ obj: wave, vx: dir * 650, life: 600, mult: 1.2, grow: 1.2, trail: 0xff6b6b, shrink: 0.9 });
-    }
   }
 
   /** 한 대 맞는다. 무적 시간 중이면 무시하고 false. */

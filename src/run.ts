@@ -98,8 +98,6 @@ export const FAITH_NECKLACE = '신념의 목걸이';
 export const UNBROKEN_FAITH: Sword = { name: '부러지지 않은 신념', atk: 14 };
 export const ALL_SWORDS: Sword[] = [{ name: '나무 검', atk: 1 }, ...SWORDS, UNBROKEN_FAITH];
 
-/** 저격수의 활: 휘두르는 대신 화살을 쏜다. */
-export const BOW = '저격수의 활';
 
 const ITEMS = ['체력 물약', '신념의 목걸이', '부드러운 신발', '기초 마법서', '흰색 코트', '긍지의 갑옷', '무중력 코트', '왕의 왕관', '세계수의 정수', '초대용사의 건틀릿'];
 
@@ -152,7 +150,7 @@ export const SWORD_DESC: Record<string, string> = {
   '나무 검': '훈련용 나무 검. 없는 것보단 낫다.',
   '부러진 신념': '반쯤 부러진 칼. 신념의 목걸이와 함께 지니면 다시 이어진다.',
   '비명의 단도': '벨 때마다 가느다란 비명 소리가 나는 단도.',
-  '비격진천뢰': '하늘을 울리는 쇠 폭탄. 휘두르면 묵직하게 내려친다.',
+  '비격진천뢰': '하늘을 울리는 쇠 폭탄.',
   '저격수의 활': '먼 곳의 적을 노리는 활.',
   '에테르': '빛으로 벼린 듯 투명한 검.',
   '파천검도': '하늘을 가른다는 넓은 검.',
@@ -208,15 +206,8 @@ export interface Effects {
   damage: number;
   attackCd: number;
   revive: boolean;
-  /** 무기 고유 능력 */
-  bomb: boolean;
-  etherWave: boolean;
-  quakeEvery: number;
-  faithWave: boolean;
-  wideSwing: number;
   /** 가방 속 무기들이 더해 주는 공격력 */
   atk: number;
-  bow: boolean;
 }
 
 export const ITEM_EFFECT_TEXT: Record<string, string> = {
@@ -236,11 +227,11 @@ export const SWORD_EFFECT_TEXT: Record<string, string> = {
   '나무 검': '',
   '부러진 신념': '공격력 +2 · 신념의 목걸이와 합쳐진다',
   '비명의 단도': '공격력 +4 · 공격 속도 +45%',
-  '비격진천뢰': '공격력 +6 · 벤 자리에서 폭발이 일어나 주변 적에게도 피해',
-  '저격수의 활': '공격력 +7 · 휘두를 때 관통 화살도 함께 쏨 · 공격 속도 +15%',
-  '에테르': '공격력 +10 · 휘두를 때마다 빛의 검기가 날아감 · 이동 속도 +10%',
-  '파천검도': '공격력 +11 · 베는 범위 1.4배 · 3번째 공격마다 땅을 갈라 파동',
-  '부러지지 않은 신념': '공격력 +14 · 휘두를 때마다 금빛 검기 · 최대 체력 +2 · 피해 +15% · 공격 속도 +20%',
+  '비격진천뢰': '공격력 +6 · 피해 +10%',
+  '저격수의 활': '공격력 +7 · 공격 속도 +15% · 피해 +5%',
+  '에테르': '공격력 +10 · 이동 속도 +10% · 스킬 재사용 -10%',
+  '파천검도': '공격력 +11 · 피해 +15%',
+  '부러지지 않은 신념': '공격력 +14 · 최대 체력 +2 · 피해 +15% · 공격 속도 +20%',
 };
 
 // 가방에 든 무기도 아이템처럼 그림·설명·효과를 보여 준다
@@ -249,7 +240,7 @@ Object.assign(ITEM_DESC, SWORD_DESC);
 Object.assign(ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT);
 
 export function effectsOf(run: RunState): Effects {
-  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, bomb: false, etherWave: false, quakeEvery: 0, faithWave: false, wideSwing: 1, atk: 0, bow: false };
+  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, atk: 0 };
   for (const name of run.items) {
     switch (name) {
       case '신념의 목걸이': e.maxHp += 1; break;
@@ -269,11 +260,11 @@ export function effectsOf(run: RunState): Effects {
     if (w) e.atk += w.atk;
     switch (name) {
       case '비명의 단도': e.attackCd /= 1.45; break;
-      case '비격진천뢰': e.bomb = true; break;
-      case '저격수의 활': e.bow = true; e.attackCd /= 1.15; break;
-      case '에테르': e.etherWave = true; e.speed *= 1.1; break;
-      case '파천검도': e.wideSwing *= 1.4; e.quakeEvery = 3; break;
-      case '부러지지 않은 신념': e.faithWave = true; e.maxHp += 2; e.damage *= 1.15; e.attackCd /= 1.2; break;
+      case '비격진천뢰': e.damage *= 1.1; break;
+      case '저격수의 활': e.attackCd /= 1.15; e.damage *= 1.05; break;
+      case '에테르': e.speed *= 1.1; e.skillCd *= 0.9; break;
+      case '파천검도': e.damage *= 1.15; break;
+      case '부러지지 않은 신념': e.maxHp += 2; e.damage *= 1.15; e.attackCd /= 1.2; break;
     }
   }
   return e;
