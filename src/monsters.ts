@@ -32,6 +32,8 @@ export interface Kind {
   essenceChance: number;
   /** 원거리 몬스터: 이 거리 안에서 독침을 쏜다 */
   ranged?: { range: number; speed: number };
+  /** 이 스테이지(전체 번호)부터 나온다 */
+  minLevel?: number;
 }
 
 export const KINDS: Kind[] = [
@@ -94,8 +96,13 @@ export const KINDS: Kind[] = [
     stunMs: 700,
     essenceChance: 0.4,
     ranged: { range: 360, speed: 430 },
+    // 첫 상점을 지난 1-4부터 나온다
+    minLevel: 4,
   },
 ];
+
+/** 이 스테이지에 나올 수 있는 몬스터 번호들 */
+export const kindsFor = (level: number) => KINDS.map((_, i) => i).filter((i) => (KINDS[i].minLevel ?? 1) <= level);
 
 /** 스테이지가 하나 넘어갈 때마다 적이 1.1배(체력·수). */
 export const STAGE_GROWTH = 1.1;
@@ -150,7 +157,7 @@ export class Monsters {
 
   /** minX~maxX 사이를 돌아다니는 몬스터 하나를 세운다. */
   spawn(x: number, groundY: number, minX: number, maxX: number, kindIndex?: number) {
-    const index = kindIndex ?? (Math.random() < 0.7 ? this.mainKind : Phaser.Math.Between(0, KINDS.length - 1));
+    const index = kindIndex ?? (Math.random() < 0.7 ? this.mainKind : Phaser.Utils.Array.GetRandom(kindsFor(this.level)));
     const base = KINDS[index];
     const t = tempoScale(this.level);
     const kind: Kind = { ...base, speed: base.speed * t, chaseSpeed: base.chaseSpeed * t, windupMs: base.windupMs / t, cooldownMs: base.cooldownMs / t };

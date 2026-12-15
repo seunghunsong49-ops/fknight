@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { GhostKnight } from '../ghost';
-import { KINDS, Monsters } from '../monsters';
+import { Monsters, kindsFor } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
 import { GHOST_CHANCE, stageLabel, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
@@ -52,7 +52,7 @@ export class GameScene extends Phaser.Scene {
     const knight = this.player.sprite;
     this.physics.add.collider(knight, solids);
     this.essence = new EssenceDrops(this, solids, this.player);
-    this.mainKind = this.level === 1 ? 0 : Phaser.Math.Between(0, KINDS.length - 1);
+    this.mainKind = this.level === 1 ? 0 : Phaser.Utils.Array.GetRandom(kindsFor(this.level));
     this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath(), this.mainKind);
     this.player.onAttack = (hitbox, hitSet, mult, opts) => this.monsters.hit(hitbox, hitSet, mult, opts);
     this.spawnMonsters();
