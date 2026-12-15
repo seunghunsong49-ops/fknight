@@ -57,7 +57,7 @@ const LEGS = {
 
 export const KNIGHT_SCALE = 5;
 /** 각성 단계마다 기사가 조금씩 커진다. */
-export const KNIGHT_SCALES = [5, 5.6, 6.2, 6.8];
+export const KNIGHT_SCALES = [5, 5.3, 5.6, 5.9];
 
 export function paint(scene: Phaser.Scene, key: string, rows: string[], override: Record<string, number> = {}) {
   const w = rows[0].length;
