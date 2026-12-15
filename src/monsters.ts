@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from './essence';
 import { Player } from './player';
-import { getRun, swordDamage, updateRun } from './run';
+import { addKill, getRun, swordDamage } from './run';
 
 interface Kind {
   name: string;
@@ -53,11 +53,13 @@ export class Monsters {
   }
 
   /** 기사의 공격 판정. 맞은 몬스터가 있으면 true. */
-  hit(hitbox: Phaser.Geom.Rectangle) {
+  /** hitSet: 검기처럼 날아가며 여러 번 판정하는 공격이 같은 적을 두 번 때리지 않도록 기록한다. */
+  hit(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) {
     const run = getRun(this.scene.registry);
     let any = false;
     for (const m of this.group.getChildren() as Monster[]) {
-      if (m.getData('dead') || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, m.getBounds())) continue;
+      if (m.getData('dead') || hitSet?.has(m) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, m.getBounds())) continue;
+      hitSet?.add(m);
       any = true;
       const damage = swordDamage(run);
       m.setData('hp', m.getData('hp') - damage);
@@ -77,7 +79,7 @@ export class Monsters {
     m.anims.stop();
     m.body.enable = false;
     this.scene.tweens.add({ targets: m, alpha: 0, angle: 90, duration: 400, onComplete: () => m.destroy() });
-    updateRun(this.scene.registry, (r) => ({ gold: r.gold + this.level }));
+    addKill(this.scene.registry, this.level);
     this.floatText(m.x, m.y - 80, `+${this.level} 골드`, '#ffe680');
     if (Math.random() < kind.essenceChance) this.essence.spawn(m.x, m.y - 20);
   }

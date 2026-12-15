@@ -565,6 +565,14 @@ const GHOST_COLORS = {
 };
 
 export function createMonsterTextures(scene: Phaser.Scene) {
+  // 검기: 앞으로 날아가는 초승달 모양 빛의 칼날
+  paint(
+    scene,
+    'sword-wave',
+    ['..KK......', '...PWK....', '....PWK...', '....PWWK..', '.....PWWK.', '.....PWWK.', '.....PWWWK', '.....PWWWK',
+     '.....PWWWK', '.....PWWWK', '.....PWWK.', '.....PWWK.', '....PWWK..', '....PWK...', '...PWK....', '..KK......'],
+    { K: 0x7fdcff, P: 0xbfeaff, W: 0xffffff },
+  );
   paint(scene, 'ghost-knight', GHOST_KNIGHT, GHOST_COLORS);
   paint(scene, 'goblin-a', [...GOBLIN_TOP, '..KNK.KNK...', '..KKK.KKK...']);
   paint(scene, 'goblin-b', [...GOBLIN_TOP, '.KNK...KNK..', '.KKK...KKK..']);

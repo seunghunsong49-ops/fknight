@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, knightKey } from './art';
 import { touch } from './input';
-import { getRun, updateRun } from './run';
+import { MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, getRun, updateRun } from './run';
 
 export const SPEED = 260;
 export const JUMP_VELOCITY = -620;
@@ -18,7 +18,7 @@ export class Player {
   private knockedUntil = 0;
   private dead = false;
   /** 공격 판정이 날 때 불린다. 맞은 대상 처리는 각 장면이 한다. */
-  onAttack?: (hitbox: Phaser.Geom.Rectangle) => void;
+  onAttack?: (hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) => void;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
@@ -26,9 +26,12 @@ export class Player {
     this.refreshLook();
     // 24x24 그림 안에서 원래 16x16 기사 몸통 위치에 충돌 상자를 맞춘다.
     this.sprite.body.setSize(8, 16).setOffset(KNIGHT_OFFSET.x + 3, KNIGHT_OFFSET.y);
-    this.keys = scene.input.keyboard!.addKeys('A,D,W,J,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = scene.input.keyboard!.addKeys('A,D,W,J,S,LEFT,RIGHT,UP,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
     // 키를 아주 짧게 눌러도 놓치지 않도록 키 이벤트로 바로 공격
     scene.input.keyboard!.on('keydown-J', () => this.attack());
+    // S: 검기 해방 (최종 각성 + 적 100마리 처치)
+    scene.input.keyboard!.on('keydown-S', () => this.releaseSwordAura());
+    scene.events.once('shutdown', () => scene.registry.set('swordAura', false));
     // 마우스 왼쪽 클릭도 공격 (터치 기기는 화면 버튼 사용)
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!scene.sys.game.device.input.touch && p.leftButtonDown()) this.attack();
@@ -36,7 +39,109 @@ export class Player {
   }
 
   private tier = 0;
-  private aura?: Phaser.GameObjects.Arc;
+  private auraUntil = 0;
+  private auraFx: Phaser.GameObjects.GameObject[] = [];
+  private auraTimer?: Phaser.Time.TimerEvent;
+
+  get swordAuraActive() {
+    return this.scene.time.now < this.auraUntil;
+  }
+
+  private hint(message: string, color = '#ffffff') {
+    const { y } = this.center;
+    const view = this.scene.cameras.main.worldView;
+    const x = Phaser.Math.Clamp(this.center.x, view.x + 220, view.right - 220);
+    const text = this.scene.add
+      .text(x, y - 150, message, { fontSize: '18px', color, fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(9)
+      .setShadow(2, 2, '#000000', 0);
+    this.scene.tweens.add({ targets: text, y: y - 190, alpha: 0, delay: 700, duration: 700, onComplete: () => text.destroy() });
+  }
+
+  /** S키: 최종 각성 단계에서 적을 100마리 쓰러뜨렸다면 아우라를 두르고 5초 동안 검기를 날린다. */
+  releaseSwordAura() {
+    if (this.dead || this.swordAuraActive) return;
+    const run = getRun(this.scene.registry);
+    if (run.awaken < MAX_AWAKEN) return this.hint('검기는 최종 각성(성광 기사)에서만 쓸 수 있다', '#bfc7d5');
+    const kills = run.kills ?? 0;
+    if (kills < SWORD_AURA_KILLS) return this.hint(`검기: 적 처치 ${kills} / ${SWORD_AURA_KILLS}`, '#9fe8ff');
+
+    updateRun(this.scene.registry, () => ({ kills: 0 }));
+    this.scene.registry.set('swordAura', true);
+    const scene = this.scene;
+    const ADD = Phaser.BlendModes.ADD;
+    this.auraUntil = scene.time.now + SWORD_AURA_MS;
+    scene.cameras.main.flash(250, 200, 240, 255);
+    scene.cameras.main.shake(250, 0.006);
+
+    // 몸을 감싸는 푸른 빛 아우라(바깥 + 안쪽 두 겹)
+    const outer = scene.add.ellipse(0, 0, 190, 230, 0x6fd0ff, 0.28).setDepth(4).setBlendMode(ADD);
+    const inner = scene.add.ellipse(0, 0, 120, 170, 0xe6fbff, 0.35).setDepth(4).setBlendMode(ADD);
+    scene.tweens.add({ targets: outer, scaleX: 1.15, scaleY: 1.1, alpha: 0.14, yoyo: true, repeat: -1, duration: 260 });
+    scene.tweens.add({ targets: inner, scaleX: 0.9, alpha: 0.22, yoyo: true, repeat: -1, duration: 180 });
+    const burst = scene.add.circle(this.center.x, this.center.y, 30, 0xbff0ff, 0.8).setDepth(8).setBlendMode(ADD);
+    scene.tweens.add({ targets: burst, scale: 9, alpha: 0, duration: 600, onComplete: () => burst.destroy() });
+    this.auraFx = [outer, inner];
+    this.sprite.setTint(0xd8f4ff);
+    // 불꽃처럼 피어오르는 빛 조각
+    this.auraTimer = scene.time.addEvent({
+      delay: 40,
+      loop: true,
+      callback: () => {
+        const { x, y } = this.center;
+        const spark = scene.add
+          .rectangle(x + Phaser.Math.Between(-55, 55), y + Phaser.Math.Between(-30, 70), 6, Phaser.Math.Between(8, 16), Phaser.Math.RND.pick([0xffffff, 0x9fe8ff, 0x6fd0ff]))
+          .setDepth(6)
+          .setBlendMode(ADD);
+        scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(90, 160), alpha: 0, scaleY: 0.3, duration: 550, onComplete: () => spark.destroy() });
+      },
+    });
+    this.hint('검기 해방!', '#9fe8ff');
+    scene.time.delayedCall(SWORD_AURA_MS, () => this.endSwordAura());
+  }
+
+  private endSwordAura() {
+    this.auraTimer?.remove();
+    this.auraTimer = undefined;
+    for (const fx of this.auraFx) {
+      this.scene.tweens.killTweensOf(fx);
+      this.scene.tweens.add({ targets: fx, alpha: 0, duration: 300, onComplete: () => fx.destroy() });
+    }
+    this.auraFx = [];
+    this.auraUntil = 0;
+    if (this.sprite.active) this.sprite.clearTint();
+    this.scene.registry.set('swordAura', false);
+  }
+
+  /** 검기: 바라보는 방향으로 빛의 칼날이 날아가며 닿는 적을 모두 벤다. */
+  private fireSwordWave(dir: number) {
+    const scene = this.scene;
+    const { x, y } = this.center;
+    const wave = scene.add.image(x + dir * 40, y - 6, 'sword-wave').setScale(6).setFlipX(dir < 0).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+    const hitSet = new Set<object>();
+    const SPEED_PX = 1100;
+    const LIFE = 520;
+    const born = scene.time.now;
+    const step = (_t: number, delta: number) => {
+      if (!wave.active) return;
+      wave.x += (dir * SPEED_PX * delta) / 1000;
+      const age = scene.time.now - born;
+      wave.setAlpha(1 - age / LIFE);
+      // 잔상
+      if (Math.random() < 0.6) {
+        const ghost = scene.add.image(wave.x, wave.y, 'sword-wave').setScale(6).setFlipX(dir < 0).setDepth(6).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
+        scene.tweens.add({ targets: ghost, alpha: 0, duration: 160, onComplete: () => ghost.destroy() });
+      }
+      this.onAttack?.(new Phaser.Geom.Rectangle(wave.x - 35, wave.y - 50, 70, 100), hitSet);
+      if (age >= LIFE) {
+        scene.events.off('update', step);
+        wave.destroy();
+      }
+    };
+    scene.events.on('update', step);
+    scene.events.once('shutdown', () => scene.events.off('update', step));
+  }
 
   /** 각성 단계에 맞춰 외형을 바꾼다. 성광 기사(3단계)는 몸 주위에 은은한 빛. */
   refreshLook() {
@@ -49,10 +154,6 @@ export class Player {
       this.sprite.setScale(newScale);
       this.sprite.y += (KNIGHT_SIZE / 2) * (oldScale - newScale);
       this.sprite.body?.updateFromGameObject();
-    }
-    if (this.tier >= 3 && !this.aura) {
-      this.aura = this.scene.add.circle(this.center.x, this.center.y, 62, 0x9fdcff, 0.22).setDepth(4);
-      this.scene.tweens.add({ targets: this.aura, alpha: 0.08, scale: 1.15, yoyo: true, repeat: -1, duration: 800 });
     }
   }
 
@@ -143,8 +244,10 @@ export class Player {
     // 칼을 내지르는 느낌으로 살짝 앞으로
     this.scene.tweens.add({ targets: this.sprite, angle: dir * 12, duration: 60, yoyo: true });
 
+    const hitSet = new Set<object>();
     const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x + 10 : x - 100, y - 50, 90, 90);
-    this.onAttack?.(hitbox);
+    this.onAttack?.(hitbox, hitSet);
+    if (this.swordAuraActive) this.fireSwordWave(dir);
   }
 
   /** 한 대 맞는다. 무적 시간 중이면 무시하고 false. */
@@ -189,13 +292,17 @@ export class Player {
   }
 
   update() {
-    this.aura?.setPosition(this.center.x, this.center.y);
+    for (const fx of this.auraFx) (fx as Phaser.GameObjects.Ellipse).setPosition(this.center.x, this.center.y);
     if (this.dead) return;
     const k = this.keys;
     const knight = this.sprite;
     const left = k.A.isDown || k.LEFT.isDown || touch.left;
     const right = k.D.isDown || k.RIGHT.isDown || touch.right;
     const jump = k.W.isDown || k.UP.isDown || k.SPACE.isDown || touch.jump;
+    if (touch.aura) {
+      touch.aura = false;
+      this.releaseSwordAura();
+    }
     if (touch.attack) {
       touch.attack = false;
       this.attack();

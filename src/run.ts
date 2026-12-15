@@ -16,6 +16,8 @@ export interface RunState {
   gold: number;
   sword: Sword;
   items: string[];
+  /** 검기 게이지: 마지막으로 검기를 쓴 뒤 쓰러뜨린 적 수 */
+  kills: number;
 }
 
 /** 체력 물약 회복량(칸) */
@@ -42,7 +44,7 @@ export const SWORDS: Sword[] = [
 
 const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
 
-export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [] });
+export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [], kills: 0 });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -153,6 +155,15 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
 export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunState) => Partial<RunState>) {
   const run = getRun(registry);
   registry.set('run', { ...run, ...change(run) });
+}
+
+/** 검기: 최종 각성 단계에서 적을 이만큼 쓰러뜨린 뒤 S키로 5초 동안 쓸 수 있다. */
+export const SWORD_AURA_KILLS = 100;
+export const SWORD_AURA_MS = 5000;
+
+/** 적 하나를 쓰러뜨렸다(검기 게이지 +1, 최대 SWORD_AURA_KILLS). */
+export function addKill(registry: Phaser.Data.DataManager, gold = 0) {
+  updateRun(registry, (r) => ({ gold: r.gold + gold, kills: Math.min(SWORD_AURA_KILLS, (r.kills ?? 0) + 1) }));
 }
 
 /** 각성 단계마다 의문의 기사에게 바쳐야 하는 정수 수(1단계 30개, 2단계 100개, 3단계 400개). */

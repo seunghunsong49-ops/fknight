@@ -46,7 +46,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(knight, solids);
     this.essence = new EssenceDrops(this, solids, this.player);
     this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath());
-    this.player.onAttack = (hitbox) => this.monsters.hit(hitbox);
+    this.player.onAttack = (hitbox, hitSet) => this.monsters.hit(hitbox, hitSet);
     this.spawnMonsters();
     this.placeRoomDoors(knight);
     this.ghost = undefined;

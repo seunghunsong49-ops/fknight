@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { ROOM_NAMES, RoomKind, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, addKill, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -81,7 +81,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.kind === 'gold') this.placePiles();
     else this.spawnBoss();
 
-    this.player.onAttack = (hitbox) => this.handleAttack(hitbox);
+    this.player.onAttack = (hitbox, hitSet) => this.handleAttack(hitbox, hitSet);
 
     const cam = this.cameras.main;
     const viewH = Math.max(this.scale.height, 600);
@@ -128,11 +128,12 @@ export class RoomScene extends Phaser.Scene {
     });
   }
 
-  private handleAttack(hitbox: Phaser.Geom.Rectangle) {
+  private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) {
     const run = getRun(this.registry);
 
     for (const pile of this.piles) {
-      if (pile.hits <= 0 || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, pile.image.getBounds())) continue;
+      if (pile.hits <= 0 || hitSet?.has(pile) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, pile.image.getBounds())) continue;
+      hitSet?.add(pile);
       pile.hits--;
       this.burstCoins(pile.image.x, pile.image.y - 40, 3 + Phaser.Math.Between(0, 2));
       this.tweens.add({ targets: pile.image, scaleX: pile.image.scaleX * 1.1, scaleY: pile.image.scaleY * 0.85, duration: 60, yoyo: true });
@@ -145,7 +146,8 @@ export class RoomScene extends Phaser.Scene {
     }
 
     const boss = this.boss;
-    if (boss?.active && Phaser.Geom.Intersects.RectangleToRectangle(hitbox, boss.getBounds())) {
+    if (boss?.active && boss.hp! > 0 && !hitSet?.has(boss) && Phaser.Geom.Intersects.RectangleToRectangle(hitbox, boss.getBounds())) {
+      hitSet?.add(boss);
       const damage = swordDamage(run);
       boss.hp! -= damage;
       boss.hitUntil = this.time.now + 250;
@@ -177,6 +179,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   private defeatBoss(boss: Boss) {
+    addKill(this.registry);
     boss.body.setVelocity(0, 0);
     boss.body.enable = false;
     boss.anims.stop();
