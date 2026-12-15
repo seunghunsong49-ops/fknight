@@ -38,7 +38,7 @@ export const ROOM_NAMES: Record<RoomKind, string> = {
   sword: '검 방',
   gold: '골드 방',
   shop: '상점',
-  boss: '단락 보스',
+  boss: '보스',
 };
 
 /** 스테이지 5개가 한 단락. 단락의 마지막 스테이지를 지나면 단락 보스가 나온다. */
@@ -46,7 +46,9 @@ export const STAGES_PER_CHAPTER = 5;
 export const chapterOf = (level: number) => Math.floor((level - 1) / STAGES_PER_CHAPTER) + 1;
 export const stageInChapter = (level: number) => ((level - 1) % STAGES_PER_CHAPTER) + 1;
 export const isChapterEnd = (level: number) => level % STAGES_PER_CHAPTER === 0;
-export const stageLabel = (level: number) => `${chapterOf(level)}단락 · 스테이지 ${stageInChapter(level)}/${STAGES_PER_CHAPTER}`;
+/** 화면 표시: 1-1, 1-2 … 1-5, 그다음 1-보스 */
+export const stageLabel = (level: number) => `${chapterOf(level)}-${stageInChapter(level)}`;
+export const bossLabel = (level: number) => `${chapterOf(level)}-보스`;
 
 /** 등급: C(흰색) < B(초록) < A(파랑) < S(보라). 보라색이 항상 가장 좋다. */
 export type Grade = 'C' | 'B' | 'A' | 'S';
