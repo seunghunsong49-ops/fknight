@@ -4,7 +4,7 @@ import { collectEssence } from './run';
 
 /**
  * 몬스터의 정수: 몬스터가 쓰러질 때 확률로 떨어지는 보랏빛 구슬.
- * 닿으면 바로 모이고, 정해진 개수를 모으면 기사가 각성한다.
+ * 닿으면 바로 모이고, 의문의 기사에게 바치면 각성할 수 있다.
  */
 export class EssenceDrops {
   private group: Phaser.Physics.Arcade.Group;
@@ -35,7 +35,7 @@ export class EssenceDrops {
     if (!orb.active || this.scene.time.now < orb.getData('readyAt')) return;
     (orb.getData('glow') as Phaser.GameObjects.Arc).destroy();
     orb.destroy();
-    const tier = collectEssence(this.scene.registry);
+    collectEssence(this.scene.registry);
     const { x, y } = this.player.center;
     const text = this.scene.add
       .text(x, y - 90, '+1 정수', { fontSize: '16px', color: '#d9b3ff', fontStyle: 'bold' })
@@ -43,7 +43,6 @@ export class EssenceDrops {
       .setDepth(8)
       .setShadow(2, 2, '#000000', 0);
     this.scene.tweens.add({ targets: text, y: y - 130, alpha: 0, duration: 800, onComplete: () => text.destroy() });
-    if (tier !== null) this.player.awaken();
   }
 
   update() {

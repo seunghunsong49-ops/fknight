@@ -155,20 +155,29 @@ export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunSt
   registry.set('run', { ...run, ...change(run) });
 }
 
-/** 각성 단계별로 필요한 누적 정수 수(1단계 5개, 2단계 15개, 3단계 30개). */
+/** 각성 단계마다 의문의 기사에게 바쳐야 하는 정수 수(1단계 30개, 2단계 100개, 3단계 400개). */
 export const ESSENCE_FOR_AWAKEN = [0, 30, 100, 400];
 export const MAX_AWAKEN = 3;
+/** 스테이지마다 의문의 기사가 나타날 확률. */
+export const GHOST_CHANCE = 0.2;
 
-/** 정수 하나를 모으고, 이번에 각성했다면 새 단계를 돌려준다. 각성하면 최대 체력 +1, 체력 +1. */
-export function collectEssence(registry: Phaser.Data.DataManager): number | null {
+/** 다음 각성에 필요한 정수 수. 최대 단계면 null. */
+export function nextAwakenCost(run: RunState): number | null {
+  return run.awaken >= MAX_AWAKEN ? null : ESSENCE_FOR_AWAKEN[run.awaken + 1];
+}
+
+/** 정수 하나를 모은다. 각성은 의문의 기사에게 정수를 바쳐야 한다. */
+export function collectEssence(registry: Phaser.Data.DataManager) {
   const run = getRun(registry);
-  const essence = run.essence + 1;
-  let tier = run.awaken;
-  while (tier < MAX_AWAKEN && essence >= ESSENCE_FOR_AWAKEN[tier + 1]) tier++;
-  if (tier > run.awaken) {
-    registry.set('run', { ...run, essence, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
-    return tier;
-  }
-  registry.set('run', { ...run, essence });
-  return null;
+  registry.set('run', { ...run, essence: run.essence + 1 });
+}
+
+/** 의문의 기사에게 정수를 바친다. 충분하면 정수를 소모하고 각성(최대 체력 +1, 체력 +1). */
+export function offerEssence(registry: Phaser.Data.DataManager): { ok: boolean; tier: number; cost: number | null } {
+  const run = getRun(registry);
+  const cost = nextAwakenCost(run);
+  if (cost === null || run.essence < cost) return { ok: false, tier: run.awaken, cost };
+  const tier = run.awaken + 1;
+  registry.set('run', { ...run, essence: run.essence - cost, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
+  return { ok: true, tier, cost };
 }

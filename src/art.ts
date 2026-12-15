@@ -535,7 +535,37 @@ const GOBLIN_TOP = [
 ];
 
 /** 일반 몬스터: 고블린(12x12) + 몬스터의 정수(7x7). 해골 병사는 보스 그림을 작게 쓴다. */
+/** 의문의 기사: 두건을 쓴 반투명 혼령 기사. 아래는 발 대신 너덜너덜한 옷자락. */
+const GHOST_KNIGHT = [
+  '.......KKKK.......',
+  '.....KKbBBBKK.....',
+  '....KbBBBBBBBK....',
+  '....KbBKKKKKBK....',
+  '...KbBKSSSSKBK....',
+  '...KbBKEVVEKBK....',
+  '...KbBKdSSdKBK....',
+  '...KbBBKKKKBBK.KK.',
+  '..KbBBsSSSSsBBKKWK',
+  '..KbBsSSYSSSsBKKWK',
+  '.KbBBsSYYYSSsBKKWK',
+  '.KbBBsSSYSSSsKSSWK',
+  '.KbBBKsSSSSsKSsKWK',
+  '.KbBBBKssssKBBKYYK',
+  '.KbBBBBKKKKBBBBKHK',
+  '..KbBBBBBBBBBBBKHK',
+  '..KbBBbBBBbBBBK.K.',
+  '...KbBbBBbBBbBK...',
+  '...KbK.KbBK.KbK...',
+  '....K...KbK..K....',
+  '.........K........',
+];
+const GHOST_COLORS = {
+  K: 0x0e2a3a, S: 0xd8f6ff, s: 0x8fd0e8, d: 0x5a93ad, B: 0x3a6684, b: 0x22445e,
+  Y: 0x9fe8ff, E: 0x7dffe0, V: 0x061018, W: 0xe8fbff, H: 0x5a93ad,
+};
+
 export function createMonsterTextures(scene: Phaser.Scene) {
+  paint(scene, 'ghost-knight', GHOST_KNIGHT, GHOST_COLORS);
   paint(scene, 'goblin-a', [...GOBLIN_TOP, '..KNK.KNK...', '..KKK.KKK...']);
   paint(scene, 'goblin-b', [...GOBLIN_TOP, '.KNK...KNK..', '.KKK...KKK..']);
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });

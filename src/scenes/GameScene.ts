@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
+import { GhostKnight } from '../ghost';
 import { Monsters } from '../monsters';
 import { Player } from '../player';
-import { RoomKind, getRun, newRun } from '../run';
+import { GHOST_CHANCE, RoomKind, getRun, newRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
@@ -14,6 +15,7 @@ export class GameScene extends Phaser.Scene {
   private player!: Player;
   private monsters!: Monsters;
   private essence!: EssenceDrops;
+  private ghost?: GhostKnight;
   private sky!: Phaser.GameObjects.Graphics;
   private stage!: Stage;
   private level = 1;
@@ -47,6 +49,8 @@ export class GameScene extends Phaser.Scene {
     this.player.onAttack = (hitbox) => this.monsters.hit(hitbox);
     this.spawnMonsters();
     this.placeRoomDoors(knight);
+    this.ghost = undefined;
+    if (Math.random() < GHOST_CHANCE) this.spawnGhost();
 
     this.physics.world.setBounds(0, -2000, worldWidth, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -60,6 +64,15 @@ export class GameScene extends Phaser.Scene {
 
     this.registry.set('level', this.level);
     this.registry.set('where', `스테이지 ${this.level}`);
+  }
+
+  /** 의문의 기사(혼령)를 스테이지 중간의 평평한 땅 위에 세운다. */
+  private spawnGhost() {
+    const spots = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 3 && r.col >= 8 && r.col + r.cols <= this.stage.cols - 14);
+    const run = spots.length ? Phaser.Utils.Array.GetRandom(spots) : this.stage.runs.find((r) => r.height > 0 && r.col >= 4);
+    if (!run) return;
+    const x = (run.col + run.cols / 2) * TILE;
+    this.ghost = new GhostKnight(this, x, surfaceY(run.height), this.player);
   }
 
   /** 스테이지 끝에 돌문 3개를 세우고, 문 꼭대기 돌에 보상 그림을 박아 넣는다. */
@@ -147,6 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update();
     this.monsters.update();
     this.essence.update();
+    this.ghost?.update();
   }
 
   /** 처음과 끝(돌문 앞)을 뺀 땅 구간에 몬스터를 흩어 놓는다. 깊은 스테이지일수록 많다. */

@@ -57,20 +57,70 @@ export class Player {
   }
 
   /** 각성 연출: 번쩍이며 외형이 바뀌고 이름이 뜬다. */
-  awaken() {
-    this.refreshLook();
+  /** 각성 연출: 하늘에서 빛기둥이 내려오고, 화면이 하얗게 번쩍인 뒤 새 모습으로 바뀐다. */
+  awaken(onDone?: () => void) {
+    const scene = this.scene;
     const { x, y } = this.center;
-    const cam = this.scene.cameras.main;
-    cam.flash(400, 255, 240, 200);
-    const ring = this.scene.add.circle(x, y, 20, 0xfff3b0, 0.6).setDepth(6);
-    this.scene.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
-    const text = this.scene.add
-      .text(x, y - 210, `각성! ${AWAKENINGS[this.tier].name}`, { fontSize: '30px', color: '#ffe680', fontStyle: 'bold' })
-      .setOrigin(0.5)
-      .setDepth(9)
-      .setShadow(3, 3, '#000000', 0);
-    this.scene.tweens.add({ targets: text, y: y - 250, alpha: 0, delay: 1200, duration: 800, onComplete: () => text.destroy() });
+    const cam = scene.cameras.main;
+    const ADD = Phaser.BlendModes.ADD;
+
+    // 1) 빛기둥이 위에서 내려와 기사를 감싼다.
+    const pillar = scene.add.rectangle(x, y + 60, 150, 1400, 0xfff6c8, 0.0).setOrigin(0.5, 1).setDepth(7).setBlendMode(ADD);
+    const core = scene.add.rectangle(x, y + 60, 50, 1400, 0xffffff, 0.0).setOrigin(0.5, 1).setDepth(7).setBlendMode(ADD);
+    pillar.scaleY = core.scaleY = 0;
+    scene.tweens.add({ targets: [pillar, core], scaleY: 1, alpha: 0.75, duration: 450, ease: 'Cubic.easeIn' });
+    cam.shake(450, 0.004);
+
+    scene.time.delayedCall(450, () => {
+      // 2) 번쩍! 화면 전체가 하얗게 터진다.
+      cam.flash(900, 255, 255, 255, true);
+      this.refreshLook();
+      const white = scene.add
+        .rectangle(0, 0, scene.scale.width, scene.scale.height, 0xffffff, 1)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(50);
+      scene.tweens.add({ targets: white, alpha: 0, duration: 1100, ease: 'Quad.easeOut', onComplete: () => white.destroy() });
+
+      // 빛살이 사방으로 뻗는다.
+      for (let i = 0; i < 12; i++) {
+        const ray = scene.add
+          .rectangle(x, y, 520, 10, i % 2 ? 0xfff3b0 : 0xffffff, 0.9)
+          .setOrigin(0, 0.5)
+          .setRotation((Math.PI * 2 * i) / 12)
+          .setDepth(8)
+          .setBlendMode(ADD);
+        ray.scaleX = 0.1;
+        scene.tweens.add({ targets: ray, scaleX: 1, alpha: 0, angle: ray.angle + 25, duration: 900, ease: 'Cubic.easeOut', onComplete: () => ray.destroy() });
+      }
+      for (const [r, delay] of [[20, 0], [14, 150]] as const) {
+        const ring = scene.add.circle(x, y, r, 0xfff3b0, 0.7).setDepth(8).setBlendMode(ADD);
+        scene.tweens.add({ targets: ring, scale: 12, alpha: 0, delay, duration: 800, onComplete: () => ring.destroy() });
+      }
+      // 반짝이 조각이 위로 흩날린다.
+      for (let i = 0; i < 24; i++) {
+        const spark = scene.add.rectangle(x + Phaser.Math.Between(-60, 60), y + Phaser.Math.Between(-40, 60), 6, 6, 0xffffff).setDepth(8).setBlendMode(ADD);
+        scene.tweens.add({
+          targets: spark,
+          y: spark.y - Phaser.Math.Between(120, 260),
+          x: spark.x + Phaser.Math.Between(-60, 60),
+          alpha: 0,
+          duration: Phaser.Math.Between(700, 1300),
+          onComplete: () => spark.destroy(),
+        });
+      }
+      scene.tweens.add({ targets: [pillar, core], alpha: 0, scaleX: 0.2, duration: 900, onComplete: () => { pillar.destroy(); core.destroy(); } });
+
+      const text = scene.add
+        .text(x, y - 230, `각성! ${AWAKENINGS[this.tier].name}`, { fontSize: '32px', color: '#ffe680', fontStyle: 'bold' })
+        .setOrigin(0.5)
+        .setDepth(9)
+        .setShadow(3, 3, '#000000', 0);
+      scene.tweens.add({ targets: text, y: y - 270, alpha: 0, delay: 1500, duration: 800, onComplete: () => text.destroy() });
+      onDone?.();
+    });
   }
+
 
   /** 몸통(충돌 상자) 가운데. 그림은 날개나 광륜 때문에 위로 더 크다. */
   get center() {
