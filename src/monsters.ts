@@ -127,6 +127,8 @@ export interface BossOptions {
   speedMul: number;
   /** 공격 준비·재공격이 이 배율만큼 빨라진다 */
   tempo?: number;
+  /** 중간 보스: 체력이 절반이 되면 노란 테두리가 씌워지고 끊기지 않는 한 방을 휘두른다 */
+  midBoss?: boolean;
 }
 
 type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
@@ -194,7 +196,7 @@ export class Monsters {
       recoverMs: (base.recoverMs ?? 350) / (opts.tempo ?? 1),
     };
     const m = this.create(kind, x, groundY, minX, maxX);
-    m.setData({ hp: opts.hp, maxHp: opts.hp, boss: true, baseTint: opts.tint, state: 'chase' });
+    m.setData({ hp: opts.hp, maxHp: opts.hp, boss: true, baseTint: opts.tint, state: 'chase', midBoss: !!opts.midBoss });
     if (opts.tint) m.setTint(opts.tint);
     return m;
   }
@@ -240,6 +242,13 @@ export class Monsters {
         this.kill(m);
         continue;
       }
+      // 중간 보스: 체력이 절반 아래로 떨어지는 순간 분노
+      if (m.getData('midBoss') && !m.getData('rage') && m.getData('hp') <= m.getData('maxHp') / 2) {
+        this.enrage(m);
+        continue;
+      }
+      // 분노의 한 방은 맞아도 끊기지 않는다
+      if (m.getData('armor')) continue;
       this.stun(m);
       // 올려 베기: 공중으로 띄우고, 떨어질 때까지 기절(보스는 안 뜬다)
       if (opts.launch && !m.getData('boss')) {
@@ -274,6 +283,25 @@ export class Monsters {
     }
   }
 
+  /** 분노: 노란 테두리를 두르고, 기사 쪽으로 끊기지 않는 한 방을 반드시 휘두른다. */
+  private enrage(m: Monster) {
+    m.setData({ rage: true, armor: true, forced: true });
+    this.clearStars(m);
+    m.body.setVelocity(0, 0);
+    m.setAngle(0);
+    const outline = this.scene.add.image(m.x, m.y, m.texture.key).setScale(m.scaleX * 1.12).setDepth(m.depth - 0.5).setAlpha(0.95);
+    outline.setTint(0xffe14a).setTintMode(Phaser.TintModes.FILL);
+    m.setData('outline', outline);
+    m.once('destroy', () => outline.destroy());
+    this.scene.tweens.add({ targets: outline, alpha: { from: 0.95, to: 0.6 }, yoyo: true, repeat: -1, duration: 350 });
+    const flash = this.scene.add.circle(m.x, m.y, 40, 0xffe14a, 0.6).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({ targets: flash, scale: 5, alpha: 0, duration: 500, onComplete: () => flash.destroy() });
+    this.scene.cameras.main.shake(180, 0.008);
+    this.floatText(m.x, m.getBounds().top - 20, '분노!', '#ffe14a');
+    const dir = Math.sign(this.player.center.x - m.x) || 1;
+    this.startWindup(m, dir);
+  }
+
   private clearStars(m: Monster) {
     (m.getData('stars') as Phaser.GameObjects.Image[] | undefined)?.forEach((s) => s.destroy());
     m.setData('stars', undefined);
@@ -289,6 +317,7 @@ export class Monsters {
     const kind = m.getData('kind') as Kind;
     m.setData('dead', true);
     this.clearStars(m);
+    (m.getData('outline') as Phaser.GameObjects.Image | undefined)?.destroy();
     m.anims.stop();
     m.body.enable = false;
     this.scene.tweens.killTweensOf(m);
@@ -371,10 +400,12 @@ export class Monsters {
     const dir = m.getData('attackDir') as number;
     this.restoreTint(m);
     if (kind.ranged) return this.shootStinger(m, kind, dir);
-    m.setData({ state: 'strike', until: this.scene.time.now + 220 });
+    // 분노의 한 방은 멀리서도 닿도록 크게 뛰어든다
+    const lunge = m.getData('forced') ? Math.max(kind.lunge, 300) * 2.5 : kind.lunge;
+    m.setData({ state: 'strike', until: this.scene.time.now + 220, forced: false });
     m.setTexture(kind.strike);
     m.setAngle(dir * 10);
-    m.body.setVelocityX(dir * kind.lunge);
+    m.body.setVelocityX(dir * lunge);
 
     const b = m.getBounds();
     const cy = b.centerY;
@@ -393,7 +424,7 @@ export class Monsters {
     const check = (_t: number, delta: number) => {
       elapsed += delta;
       if (!m.active || m.getData('dead') || m.getData('state') !== 'strike' || elapsed > 160) return this.scene.events.off('update', check);
-      box.x += (dir * kind.lunge * delta) / 1000;
+      box.x += (dir * lunge * delta) / 1000;
       const p = this.player.sprite.body;
       if (Phaser.Geom.Intersects.RectangleToRectangle(box, new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
         if (this.player.hurt(m.x)) this.onPlayerHurt();
@@ -406,7 +437,7 @@ export class Monsters {
   /** 독침 발사: 기사 쪽으로 곧게 날아가 맞으면 다친다(방패로 막을 수 있음). */
   private shootStinger(m: Monster, kind: Kind, dir: number) {
     const scene = this.scene;
-    m.setData({ state: 'strike', until: scene.time.now + 220 });
+    m.setData({ state: 'strike', until: scene.time.now + 220, forced: false });
     m.setTexture(kind.strike);
     m.body.setVelocityX(0);
     const b = m.getBounds();
@@ -450,6 +481,8 @@ export class Monsters {
       }
       const kind = m.getData('kind') as Kind;
       const state = m.getData('state') as State;
+      const outline = m.getData('outline') as Phaser.GameObjects.Image | undefined;
+      if (outline) outline.setTexture(m.texture.key).setPosition(m.x, m.y).setFlipX(m.flipX).setAngle(m.angle).setOrigin(m.originX, m.originY);
       const dx = knight.x - m.x;
       const dy = Math.abs(knight.y - m.body.center.y);
       const dir = Math.sign(dx) || 1;
@@ -481,7 +514,7 @@ export class Monsters {
             m.body.setVelocityX(0);
             m.setAngle(0);
             m.setTexture(kind.stand);
-            m.setData({ state: 'recover', until: now + (kind.recoverMs ?? 350), nextAttack: now + kind.cooldownMs });
+            m.setData({ state: 'recover', until: now + (kind.recoverMs ?? 350), nextAttack: now + kind.cooldownMs, armor: false });
           }
           break;
         case 'recover':

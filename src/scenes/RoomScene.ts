@@ -258,6 +258,7 @@ export class RoomScene extends Phaser.Scene {
         stunMs: 180,
         speedMul: 1.3 * tempoScale(this.level),
         tempo: 1.4,
+        midBoss: true,
       });
     } else {
       // 전리품 방: 이 스테이지 대표 몬스터의 강화판(크고 붉고 단단하다)
@@ -268,6 +269,7 @@ export class RoomScene extends Phaser.Scene {
         // 중반 보스: 대표 몬스터의 7배 체력, 빠르고 공격이 잦다
         hp: base.hp(this.level) * 7,
         tempo: 1.4,
+        midBoss: true,
         tint: 0xff9c8a,
         stunMs: 200,
         speedMul: 1.4 * tempoScale(this.level),
