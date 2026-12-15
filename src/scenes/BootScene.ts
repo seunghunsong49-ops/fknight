@@ -7,6 +7,10 @@ import beeB from '../sprites/bee-b.png?inline';
 import beeWindup from '../sprites/bee-windup.png?inline';
 import beeStrike from '../sprites/bee-strike.png?inline';
 import beeStinger from '../sprites/bee-stinger.png?inline';
+import goblinA from '../sprites/goblin-a.png?inline';
+import goblinB from '../sprites/goblin-b.png?inline';
+import goblinWindup from '../sprites/goblin-windup.png?inline';
+import goblinStrike from '../sprites/goblin-strike.png?inline';
 
 /** 도트 그림을 한 번만 만들고 첫 스테이지를 시작한다. */
 export class BootScene extends Phaser.Scene {
@@ -20,6 +24,10 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bee-windup', beeWindup);
     this.load.image('bee-strike', beeStrike);
     this.load.image('bee-stinger', beeStinger);
+    this.load.image('goblin-a', goblinA);
+    this.load.image('goblin-b', goblinB);
+    this.load.image('goblin-windup', goblinWindup);
+    this.load.image('goblin-strike', goblinStrike);
   }
 
   create() {
