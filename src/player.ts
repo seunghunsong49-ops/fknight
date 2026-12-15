@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, knightKey } from './art';
+import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, knightKey } from './art';
 import { touch } from './input';
 import { getRun, updateRun } from './run';
 
@@ -42,6 +42,14 @@ export class Player {
   refreshLook() {
     this.tier = getRun(this.scene.registry).awaken;
     this.sprite.setTexture(knightKey('stand', this.tier));
+    // 커져도 발 위치(충돌 상자 아래쪽)는 그대로 두도록 위로 올린다.
+    const oldScale = this.sprite.scaleX;
+    const newScale = KNIGHT_SCALES[this.tier] ?? KNIGHT_SCALE;
+    if (oldScale !== newScale) {
+      this.sprite.setScale(newScale);
+      this.sprite.y += (KNIGHT_SIZE / 2) * (oldScale - newScale);
+      this.sprite.body?.updateFromGameObject();
+    }
     if (this.tier >= 3 && !this.aura) {
       this.aura = this.scene.add.circle(this.center.x, this.center.y, 62, 0x9fdcff, 0.22).setDepth(4);
       this.scene.tweens.add({ targets: this.aura, alpha: 0.08, scale: 1.15, yoyo: true, repeat: -1, duration: 800 });
@@ -80,7 +88,7 @@ export class Player {
 
     const dir = this.facing;
     const { x, y } = this.center;
-    const slash = this.scene.add.image(x + dir * 52, y - 4, 'slash').setScale(KNIGHT_SCALE).setFlipX(dir < 0).setDepth(6);
+    const slash = this.scene.add.image(x + dir * 52, y - 4, 'slash').setScale(this.sprite.scaleX).setFlipX(dir < 0).setDepth(6);
     this.scene.tweens.add({ targets: slash, alpha: 0, x: slash.x + dir * 16, duration: 160, onComplete: () => slash.destroy() });
     // 칼을 내지르는 느낌으로 살짝 앞으로
     this.scene.tweens.add({ targets: this.sprite, angle: dir * 12, duration: 60, yoyo: true });

@@ -156,7 +156,7 @@ export function updateRun(registry: Phaser.Data.DataManager, change: (run: RunSt
 }
 
 /** 각성 단계별로 필요한 누적 정수 수(1단계 5개, 2단계 15개, 3단계 30개). */
-export const ESSENCE_FOR_AWAKEN = [0, 5, 15, 30];
+export const ESSENCE_FOR_AWAKEN = [0, 30, 100, 400];
 export const MAX_AWAKEN = 3;
 
 /** 정수 하나를 모으고, 이번에 각성했다면 새 단계를 돌려준다. 각성하면 최대 체력 +1, 체력 +1. */

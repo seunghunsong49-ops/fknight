@@ -265,7 +265,7 @@ export class UIScene extends Phaser.Scene {
   private drawStats({ c, W, H, top }: Body, run: ReturnType<typeof getRun>) {
     const rows: [string, string, string][] = [
       ['각성', `${run.awaken}단계`, `몬스터의 정수를 ${ESSENCE_FOR_AWAKEN.slice(1).join(' / ')}개 모으면 차례로 각성한다(최대 ${MAX_AWAKEN}단계). 각성하면 외형이 완전히 바뀌고 최대 체력 +1.`],
-      ['몬스터의 정수', `${run.essence}개`, '몬스터를 쓰러뜨리면 확률로 떨어지는 보랏빛 구슬. 고블린 35%, 해골 병사 50%, 보스는 반드시 3개. 닿으면 모인다.'],
+      ['몬스터의 정수', `${run.essence}개`, '몬스터를 쓰러뜨리면 확률로 떨어지는 보랏빛 구슬. 일반 몬스터는 5%, 보스는 반드시 3개. 닿으면 모인다.'],
       ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 보스에게 닿거나 구덩이에 빠지면 1 줄어든다.'],
       ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. 검 공격력(${run.sword.atk}) × 2 + 1로 계산한다.`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],

@@ -15,8 +15,8 @@ interface Kind {
 }
 
 const KINDS: Kind[] = [
-  { name: '고블린', texture: 'goblin-a', anim: 'goblin-walk', scale: 5, body: [8, 12, 2, 0], hp: (l) => 5 + l * 2, speed: 95, essenceChance: 0.35 },
-  { name: '해골 병사', texture: 'boss-a', anim: 'boss-walk', scale: 3.6, body: [10, 20, 3, 0], hp: (l) => 9 + l * 3, speed: 60, essenceChance: 0.5 },
+  { name: '고블린', texture: 'goblin-a', anim: 'goblin-walk', scale: 5, body: [8, 12, 2, 0], hp: (l) => 5 + l * 2, speed: 95, essenceChance: 0.05 },
+  { name: '해골 병사', texture: 'boss-a', anim: 'boss-walk', scale: 3.6, body: [10, 20, 3, 0], hp: (l) => 9 + l * 3, speed: 60, essenceChance: 0.05 },
 ];
 
 type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
