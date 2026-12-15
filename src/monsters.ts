@@ -50,7 +50,7 @@ export const KINDS: Kind[] = [
     cooldownMs: 900,
     lunge: 260,
     stunMs: 700,
-    essenceChance: 0.05,
+    essenceChance: 0.4,
   },
   {
     name: '해골 병사',
@@ -69,7 +69,7 @@ export const KINDS: Kind[] = [
     cooldownMs: 1200,
     lunge: 160,
     stunMs: 600,
-    essenceChance: 0.05,
+    essenceChance: 0.4,
   },
 ];
 

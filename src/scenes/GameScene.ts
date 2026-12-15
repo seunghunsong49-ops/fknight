@@ -89,13 +89,11 @@ export class GameScene extends Phaser.Scene {
       .setShadow(2, 2, '#000000', 0);
   }
 
-  /** 의문의 기사(혼령)를 스테이지 중간의 평평한 땅 위에 세운다. */
+  /** 의문의 기사(혼령)는 다음 스테이지로 가는 문 바로 앞에 선다(문의 [H]와 겹치지 않을 만큼 떨어져서). */
   private spawnGhost() {
-    const spots = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 3 && r.col >= 8 && r.col + r.cols <= this.stage.cols - 14);
-    const run = spots.length ? Phaser.Utils.Array.GetRandom(spots) : this.stage.runs.find((r) => r.height > 0 && r.col >= 4);
-    if (!run) return;
-    const x = (run.col + run.cols / 2) * TILE;
-    this.ghost = new GhostKnight(this, x, surfaceY(run.height), this.player);
+    const exit = this.stage.exits[1];
+    const x = exit.x - 240;
+    this.ghost = new GhostKnight(this, x, exit.y, this.player);
   }
 
   /** 체험 모드: 기사 바로 앞에 의문의 기사를 불러낸다. */
@@ -212,8 +210,8 @@ export class GameScene extends Phaser.Scene {
   private spawnMonsters() {
     const lastCol = this.stage.cols - 12;
     const runs = this.stage.runs.filter((r) => r.height > 0 && r.cols >= 4 && r.col >= 6 && r.col + r.cols <= lastCol);
-    // 스테이지마다 1.1배씩 많아진다
-    const count = Math.min(runs.length * 3, Math.round(5 * stageScale(this.level)));
+    // 기본 15마리, 스테이지마다 1.1배씩 많아진다
+    const count = Math.min(runs.length * 9, Math.round(15 * stageScale(this.level)));
     for (let i = 0; i < count && runs.length; i++) {
       const run = runs[i % runs.length];
       const minX = (run.col + 0.5) * TILE;
