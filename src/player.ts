@@ -233,7 +233,7 @@ export class Player {
     if (!skill) return;
     const cds = { ...((this.scene.registry.get('skillCd') as Record<string, number> | undefined) ?? {}) };
     const left = (cds[key] ?? 0) - clock();
-    if (left > 0) return this.hint(`${skill.name}: ${Math.ceil(left / 1000)}초 뒤에 쓸 수 있다`, '#bfc7d5');
+    if (left > 0) return;
     cds[key] = clock() + skill.cooldown * 1000 * this.fx.skillCd;
     this.scene.registry.set('skillCd', cds);
     const table: Record<string, () => void>[] = [
