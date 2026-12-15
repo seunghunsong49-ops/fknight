@@ -43,9 +43,9 @@ export const KINDS: Kind[] = [
     stand: 'goblin-a',
     windup: 'goblin-windup',
     strike: 'goblin-strike',
-    // 직접 그린 45×32 도트 그림(가운데가 몸 중심)
+    // 직접 그린 45×37 도트 그림(가운데가 몸 중심, 위 5줄은 치켜든 단검 자리)
     scale: 2,
-    body: [16, 30, 14, 2],
+    body: [16, 30, 14, 7],
     hp: (l) => Math.round(7 * stageScale(l)),
     speed: 70,
     chaseSpeed: 150,
