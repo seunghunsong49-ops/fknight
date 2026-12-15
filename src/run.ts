@@ -47,6 +47,9 @@ export const chapterOf = (level: number) => Math.floor((level - 1) / STAGES_PER_
 export const stageInChapter = (level: number) => ((level - 1) % STAGES_PER_CHAPTER) + 1;
 export const isChapterEnd = (level: number) => level % STAGES_PER_CHAPTER === 0;
 /** 화면 표시: 1-1, 1-2 … 1-5, 그다음 1-보스 */
+/** 각 단락의 3번째 스테이지 끝 문은 상점이다(1-3, 2-3 …). */
+export const SHOP_STAGE = 3;
+export const isShopStage = (level: number) => stageInChapter(level) === SHOP_STAGE;
 export const stageLabel = (level: number) => `${chapterOf(level)}-${stageInChapter(level)}`;
 export const bossLabel = (level: number) => `${chapterOf(level)}-보스`;
 
@@ -325,9 +328,6 @@ export function rollDrop(kind: RoomKind, level: number, run: RunState, exclude: 
   return { type: 'item', name: Phaser.Utils.Array.GetRandom(fresh.length ? fresh : pool.length ? pool : ['체력 물약']) };
 }
 
-/** 방 3개를 지날 때마다 상점이 나온다. */
-export const ROOMS_PER_SHOP = 3;
-export const shopIsNext = (run: RunState) => (run.rooms ?? 0) > 0 && run.rooms % ROOMS_PER_SHOP === 0 && run.lastShop !== run.rooms;
 
 const GRADE_PRICE: Record<Grade, number> = { C: 20, B: 45, A: 90, S: 180 };
 

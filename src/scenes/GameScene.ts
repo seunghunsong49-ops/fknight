@@ -4,7 +4,7 @@ import { GhostKnight } from '../ghost';
 import { Monsters, kindsFor } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
-import { GHOST_CHANCE, stageLabel, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
+import { GHOST_CHANCE, stageLabel, ROOM_NAMES, RoomKind, getRun, newRun, isShopStage, updateRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
@@ -106,8 +106,8 @@ export class GameScene extends Phaser.Scene {
   /** 스테이지 끝에 돌문 하나를 세우고, 문 꼭대기 돌에 들어갈 방의 그림을 박아 넣는다. */
   private placeRoomDoors() {
     // 스테이지 끝에는 문이 하나: 어떤 방으로 이어지는지는 무작위
-    // 방을 3개 지날 때마다 상점, 아니면 무작위 방
-    const kind: RoomKind = shopIsNext(getRun(this.registry)) ? 'shop' : Phaser.Utils.Array.GetRandom(ROOM_ORDER);
+    // 각 단락의 3번째 스테이지(1-3, 2-3 …) 끝은 상점, 아니면 무작위 방
+    const kind: RoomKind = isShopStage(this.level) ? 'shop' : Phaser.Utils.Array.GetRandom(ROOM_ORDER);
     [this.stage.exits[1]].forEach((exit) => {
       // 상점은 돌문 대신 은밀한 보라 천막
       const shop = kind === 'shop';
