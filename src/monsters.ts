@@ -25,6 +25,8 @@ export interface Kind {
   windupMs: number;
   /** 공격 후 다시 공격하기까지 */
   cooldownMs: number;
+  /** 공격 뒤 멈춰 있는 시간(기본 0.35초) */
+  recoverMs?: number;
   /** 공격할 때 앞으로 뛰어드는 속도 */
   lunge: number;
   /** 맞았을 때 기절 시간 */
@@ -46,7 +48,7 @@ export const KINDS: Kind[] = [
     // 직접 그린 45×37 도트 그림(가운데가 몸 중심, 위 5줄은 치켜든 단검 자리)
     scale: 2,
     body: [16, 30, 14, 7],
-    hp: (l) => Math.round(7 * stageScale(l)),
+    hp: (l) => Math.round(21 * stageScale(l)),
     speed: 70,
     chaseSpeed: 150,
     sight: 360,
@@ -66,7 +68,7 @@ export const KINDS: Kind[] = [
     // 직접 그린 45×32 도트 그림(가운데가 몸 중심)
     scale: 2.25,
     body: [18, 30, 13, 2],
-    hp: (l) => Math.round(12 * stageScale(l)),
+    hp: (l) => Math.round(36 * stageScale(l)),
     speed: 50,
     chaseSpeed: 110,
     sight: 320,
@@ -93,7 +95,9 @@ export const KINDS: Kind[] = [
     sight: 460,
     weaponPx: 2,
     windupMs: 550,
-    cooldownMs: 1400,
+    cooldownMs: 2400,
+    // 쏘고 나서 한동안 멈춰 있다(그 틈에 때릴 수 있다)
+    recoverMs: 1000,
     lunge: 0,
     stunMs: 700,
     essenceChance: 0.4,
@@ -121,6 +125,8 @@ export interface BossOptions {
   /** 보스는 기절이 짧다 */
   stunMs: number;
   speedMul: number;
+  /** 공격 준비·재공격이 이 배율만큼 빨라진다 */
+  tempo?: number;
 }
 
 type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
@@ -183,6 +189,9 @@ export class Monsters {
       sight: 99999,
       stunMs: opts.stunMs,
       essenceChance: 0,
+      windupMs: base.windupMs / (opts.tempo ?? 1),
+      cooldownMs: base.cooldownMs / (opts.tempo ?? 1),
+      recoverMs: (base.recoverMs ?? 350) / (opts.tempo ?? 1),
     };
     const m = this.create(kind, x, groundY, minX, maxX);
     m.setData({ hp: opts.hp, maxHp: opts.hp, boss: true, baseTint: opts.tint, state: 'chase' });
@@ -472,7 +481,7 @@ export class Monsters {
             m.body.setVelocityX(0);
             m.setAngle(0);
             m.setTexture(kind.stand);
-            m.setData({ state: 'recover', until: now + 350, nextAttack: now + kind.cooldownMs });
+            m.setData({ state: 'recover', until: now + (kind.recoverMs ?? 350), nextAttack: now + kind.cooldownMs });
           }
           break;
         case 'recover':

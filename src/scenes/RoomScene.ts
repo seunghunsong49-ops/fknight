@@ -253,9 +253,11 @@ export class RoomScene extends Phaser.Scene {
       boss = this.monsters.spawnBoss(1, x, FLOOR_TOP, ...range, {
         name: '해골 기사',
         scale: 3.75,
-        hp: Math.round(18 * stageScale(this.level)),
-        stunMs: 300,
-        speedMul: 1.08 * tempoScale(this.level),
+        // 중반 보스: 일반 해골 병사의 5배 체력, 빠르고 공격이 잦다
+        hp: Math.round(180 * stageScale(this.level)),
+        stunMs: 180,
+        speedMul: 1.3 * tempoScale(this.level),
+        tempo: 1.4,
       });
     } else {
       // 전리품 방: 이 스테이지 대표 몬스터의 강화판(크고 붉고 단단하다)
@@ -263,10 +265,12 @@ export class RoomScene extends Phaser.Scene {
       boss = this.monsters.spawnBoss(this.mob, x, FLOOR_TOP, ...range, {
         name: `강화 ${base.name}`,
         scale: base.scale * 1.7,
-        hp: base.hp(this.level) * 4,
+        // 중반 보스: 대표 몬스터의 7배 체력, 빠르고 공격이 잦다
+        hp: base.hp(this.level) * 7,
+        tempo: 1.4,
         tint: 0xff9c8a,
-        stunMs: 350,
-        speedMul: 1.25 * tempoScale(this.level),
+        stunMs: 200,
+        speedMul: 1.4 * tempoScale(this.level),
       });
     }
     boss.setFlipX(true);
