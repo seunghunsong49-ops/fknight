@@ -18,6 +18,9 @@ export interface RunState {
   items: string[];
   /** 검기 게이지: 마지막으로 검기를 쓴 뒤 쓰러뜨린 적 수 */
   kills: number;
+  /** 지금까지 들어간 방(상점 제외) 수와, 마지막으로 상점이 나온 때의 방 수 */
+  rooms: number;
+  lastShop: number;
 }
 
 /** 체력 물약 회복량(칸) */
@@ -26,12 +29,13 @@ export const POTION_HEAL = 2;
 /** 전리품 가방 칸 수 */
 export const BAG_SIZE = 12;
 
-export type RoomKind = 'loot' | 'sword' | 'gold';
+export type RoomKind = 'loot' | 'sword' | 'gold' | 'shop';
 
 export const ROOM_NAMES: Record<RoomKind, string> = {
   loot: '전리품 방',
   sword: '검 방',
   gold: '골드 방',
+  shop: '상점',
 };
 
 /** 등급: C(흰색) < B(초록) < A(파랑) < S(보라). 보라색이 항상 가장 좋다. */
@@ -71,7 +75,7 @@ export const SWORDS: Sword[] = [
 
 const ITEMS = ['체력 물약', '가죽 방패', '행운의 부적', '강철 투구', '민첩의 장화', '성수 한 병', '수호의 반지'];
 
-export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [], kills: 0 });
+export const newRun = (): RunState => ({ awaken: 0, essence: 0, hp: 5, maxHp: 5, gold: 0, sword: { name: '나무 검', atk: 1 }, items: [], kills: 0, rooms: 0, lastShop: 0 });
 
 export function getRun(registry: Phaser.Data.DataManager): RunState {
   return (registry.get('run') as RunState | undefined) ?? newRun();
@@ -128,14 +132,14 @@ export const SKILL_SETS: Skill[][] = [
     { key: 'O', name: '돌진 찌르기', icon: 'skill-dash', cooldown: 6, desc: '검을 앞으로 겨누고 길게 돌진하며 지나가는 적을 모두 꿰뚫는다(2.5배 피해).' },
   ],
   [
-    { key: 'U', name: '황금 검진', icon: 'gold-sword', cooldown: 6, desc: '금빛 검 4자루가 몸 주위에 차례로 나타났다가 바라보는 방향으로 하나씩 날아간다(자루마다 1.5배 피해, 관통).' },
+    { key: 'U', name: '황금 검진', icon: 'gold-sword', cooldown: 6, desc: '금빛 검 5자루가 몸 주위에 차례로 나타났다가 바라보는 방향으로 하나씩 날아간다(자루마다 1.5배 피해, 관통).' },
     { key: 'I', name: '올려 베기', icon: 'skill-up', cooldown: 6, desc: '검을 아래에서 위로 휘둘러 앞의 적을 공중으로 띄운다(2배 피해). 보스는 띄워지지 않는다.' },
     { key: 'O', name: '섬광 이동', icon: 'skill-blink', cooldown: 7, desc: '앞으로 순간이동하며 지나간 자리에 검자국을 남긴다. 잠시 뒤 검자국이 터지며 그 자리의 적을 벤다(2.5배 피해).' },
   ],
   [
     { key: 'U', name: '황혼 파동', icon: 'energy-orb', cooldown: 5, desc: '앞으로 에너지파를 날린다. 멀리까지 날아가며 닿는 적을 모두 꿰뚫는다(3배 피해).' },
     { key: 'I', name: '대지 가르기', icon: 'skill-quake', cooldown: 7, desc: '검으로 땅을 내리찍어 앞으로 파동을 보낸다. 파동은 나아갈수록 커진다(2.5배 피해).' },
-    { key: 'O', name: '난도질', icon: 'skill-flurry', cooldown: 12, desc: '허공을 무차별로 갈라, 그 궤적이 검기 10개가 되어 앞으로 쏟아진다(검기마다 1배 피해).' },
+    { key: 'O', name: '난도질', icon: 'skill-flurry', cooldown: 12, desc: '허공을 무차별로 가른 뒤, 그 궤적 10개가 한꺼번에 검기가 되어 앞으로 흩어진다(검기마다 1배 피해).' },
   ],
 ];
 
@@ -171,6 +175,34 @@ export function rollDrop(kind: RoomKind, level: number): Drop {
   }
   const pool = ITEMS.filter((n) => ITEM_GRADES[n] === grade);
   return { type: 'item', name: Phaser.Utils.Array.GetRandom(pool.length ? pool : ITEMS) };
+}
+
+/** 방 3개를 지날 때마다 상점이 나온다. */
+export const ROOMS_PER_SHOP = 3;
+export const shopIsNext = (run: RunState) => (run.rooms ?? 0) > 0 && run.rooms % ROOMS_PER_SHOP === 0 && run.lastShop !== run.rooms;
+
+const GRADE_PRICE: Record<Grade, number> = { C: 20, B: 45, A: 90, S: 180 };
+
+export interface Ware {
+  drop: Drop;
+  price: number;
+}
+
+/** 상점 물건: 체력 물약 하나 + 검 하나 + 전리품 둘. 깊은 스테이지일수록 비싸다. */
+export function shopStock(level: number): Ware[] {
+  const scale = 1 + (level - 1) * 0.1;
+  const price = (base: number) => Math.round(base * scale);
+  const wares: Ware[] = [{ drop: { type: 'item', name: '체력 물약' }, price: price(15) }];
+  const sword = rollDrop('sword', level + 1);
+  if (sword.type === 'sword') wares.push({ drop: sword, price: price(sword.sword.atk * 12) });
+  const names = new Set<string>(['체력 물약']);
+  for (let tries = 0; wares.length < 4 && tries < 20; tries++) {
+    const d = rollDrop('loot', level + 1);
+    if (d.type !== 'item' || names.has(d.name)) continue;
+    names.add(d.name);
+    wares.push({ drop: d, price: price(GRADE_PRICE[ITEM_GRADES[d.name] ?? 'C']) });
+  }
+  return wares;
 }
 
 export const dropIcon = (drop: Drop) => (drop.type === 'sword' ? 'item-sword' : ITEM_ICONS[drop.name]);

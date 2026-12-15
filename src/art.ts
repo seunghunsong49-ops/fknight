@@ -528,6 +528,12 @@ export function createItemIcons(scene: Phaser.Scene) {
 
 /** HUD 초상화: 정면에서 본 기사 투구(16x16). */
 export function createSkillIcons(scene: Phaser.Scene) {
+  // 상점 주인: 초대 용사의 후손(금 머리띠, 용사의 푸른 옷과 금 문장)
+  paint(scene, 'merchant', ['....KKKKK.....', '...KHHHHHK....', '..KHHHHHHHK...', '..KHYYYYYHK...', '..KSSSSSSSK...', '..KSKSSKSSK...', '..KSSSSSSsK...', '...KSSRRSK....', '....KSSSK.....', '..KKBBYBBKK...', '.KBBBYYYBBBK..', 'KSKBBBYBBBKSK.', 'KSKBBBBBBBKSK.', 'KsKbBBBBBbKsK.', '.K.KCCCCCK.K..', '...KBBBBBK....', '...KBBKBBK....', '...KbBKbBK....', '...KHHKHHK....', '...KKK.KKK....'], { S: 0xf1c27d, s: 0xc9955a, H: 0x7a4a26, R: 0xb5533c });
+  // 상점 계산대(나무, 가운데 용사 문장)
+  paint(scene, 'shop-counter', ['KKKKKKKKKKKKKKKKKKKKKKKK', 'KOOOOOOOOOOOOOOOOOOOOOOK', 'KCCCCCCCCCCCCCCCCCCCCCCK', 'KCcCCCCCCCCcCCCCCCCCCcCK', 'KCcCCCCCCCCcCCCCCCCCCcCK', 'KCcCCCCYYCCcCCCCCCCCCcCK', 'KCcCCCYBBYCcCCCCCCCCCcCK', 'KCcCCCCYYCCcCCCCCCCCCcCK', 'KCcCCCCCCCCcCCCCCCCCCcCK', 'KKKKKKKKKKKKKKKKKKKKKKKK']);
+  // 상점 문 그림(돈주머니)
+  paint(scene, 'shop-bag', ['....KK....', '...KYYK...', '..KKKKKK..', '.KCCCCCCK.', 'KCCOOOOCCK', 'KCOOYYOOCK', 'KCCOOOOCCK', 'KCCCCCCCCK', '.KccccccK.', '..KKKKKK..']);
   // 금빛 검(날아가는 칼, 칼끝이 오른쪽) 14x5
   paint(scene, 'gold-sword', ['.K.........KK.', 'KHKKKKKKKKKOOK', 'KHYOOOOOOOOOOK', 'KHKKKKKKKKKOOK', '.K.........KK.'], { O: 0xffe27a, Y: 0xc0922a, H: 0x6e4a28 });
   // 에너지 구슬(황혼 파동) 9x9

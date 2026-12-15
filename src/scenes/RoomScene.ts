@@ -3,7 +3,7 @@ import { EssenceDrops } from '../essence';
 import { KINDS, Monsters } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, newRun, rollDrop, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -35,6 +35,13 @@ export class RoomScene extends Phaser.Scene {
   private bossBar?: Phaser.GameObjects.Graphics;
   private exitOpen = false;
   private lockText?: Phaser.GameObjects.Text;
+  private exitX = 0;
+  private exitPrompt!: Phaser.GameObjects.Container;
+
+  private nearExit() {
+    const k = this.player.sprite;
+    return Math.abs(k.x - this.exitX) < 70 && k.body.bottom > FLOOR_TOP - 30;
+  }
   private bossName?: Phaser.GameObjects.Text;
 
   constructor() {
@@ -48,7 +55,7 @@ export class RoomScene extends Phaser.Scene {
     this.leaving = false;
     this.piles = [];
     this.boss = undefined;
-    this.exitOpen = data.kind === 'gold';
+    this.exitOpen = data.kind === 'gold' || data.kind === 'shop';
   }
 
   create() {
@@ -68,8 +75,8 @@ export class RoomScene extends Phaser.Scene {
 
     // 나가는 돌문(오른쪽)
     const exitDoor = this.add.image(width - 110, FLOOR_TOP, 'door').setOrigin(0.5, 1).setScale(6).setDepth(-3);
-    const doorway = this.add.zone(exitDoor.x, FLOOR_TOP - 40, 24, 80);
-    this.physics.add.existing(doorway, true);
+    this.exitX = exitDoor.x;
+    this.exitPrompt = createKeyPrompt(this, '나가기', '다음 스테이지로');
 
     this.player = new Player(this, 120, FLOOR_TOP - 60);
     const knight = this.player.sprite;
@@ -77,7 +84,10 @@ export class RoomScene extends Phaser.Scene {
     this.essence = new EssenceDrops(this, this.ground, this.player);
     this.monsters = new Monsters(this, this.ground, this.player, this.essence, this.level, () => this.checkDeath(), this.mob);
     this.monsters.onBossKilled = (m) => this.defeatBoss(m);
-    this.physics.add.overlap(knight, doorway, () => this.tryLeave());
+    // 문 앞에서 H를 눌러야 나간다
+    this.input.keyboard!.on('keydown-H', () => {
+      if (this.nearExit()) this.tryLeave();
+    });
     this.physics.world.setBounds(0, -2000, width, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
     knight.setCollideWorldBounds(true);
@@ -87,6 +97,7 @@ export class RoomScene extends Phaser.Scene {
     this.physics.add.overlap(knight, this.coins, (_k, coin) => this.collectCoin(coin as Phaser.Physics.Arcade.Image));
 
     if (this.kind === 'gold') this.placePiles();
+    else if (this.kind === 'shop') this.placeShop();
     else this.spawnBoss();
 
     this.player.onAttack = (hitbox, hitSet, mult, opts) => this.handleAttack(hitbox, hitSet, mult, opts);
@@ -97,6 +108,70 @@ export class RoomScene extends Phaser.Scene {
     cam.startFollow(knight, true, 0.12, 0.12);
     cam.fadeIn(400, 0, 0, 0);
     this.registry.set('where', ROOM_NAMES[this.kind]);
+  }
+
+  /** 상점: 초대 용사의 후손이 운영한다. 진열대의 물건 앞에서 H로 산다. */
+  private placeShop() {
+    const cx = this.width * 0.68;
+    // 가게 뒤 깃발(용사 문장)과 계산대, 주인
+    const banner = this.add.rectangle(cx, FLOOR_TOP - 300, 90, 130, 0x2f63b0).setDepth(-2).setStrokeStyle(6, 0xe8b642);
+    this.add.text(banner.x, banner.y, '✠', { fontSize: '56px', color: '#e8b642' }).setOrigin(0.5).setDepth(-2);
+    const owner = this.add.image(cx, FLOOR_TOP - 40, 'merchant').setOrigin(0.5, 1).setScale(6).setFlipX(true).setDepth(1);
+    this.tweens.add({ targets: owner, y: owner.y - 4, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
+    this.add.image(cx, FLOOR_TOP, 'shop-counter').setOrigin(0.5, 1).setScale(6).setDepth(2);
+    this.add
+      .text(cx, FLOOR_TOP - 200, '초대 용사의 후손', { fontSize: '18px', color: '#ffe680', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setShadow(2, 2, '#000000', 0);
+    const lines = ['어서 오게. 내 할아버지의 할아버지가 처음으로 마왕에 맞선 용사였지.', '용사의 이름을 걸고, 쓸 만한 물건만 들여놓았네.'];
+    let bubble: Phaser.GameObjects.Text | undefined;
+    const say = (msg: string) => {
+      bubble?.destroy();
+      bubble = floatText(this, cx, FLOOR_TOP - 410, msg, '#ffffff', 18);
+    };
+    this.time.delayedCall(500, () => say(lines[0]));
+    this.time.delayedCall(2600, () => say(lines[1]));
+
+    // 진열대: 계산대 왼쪽에 물건 4개
+    const wares = shopStock(this.level);
+    wares.forEach((ware, i) => {
+      const x = 220 + i * 135;
+      const grade = dropGrade(ware.drop);
+      this.add.image(x, FLOOR_TOP, 'pedestal').setOrigin(0.5, 1).setScale(4).setDepth(1);
+      const top = FLOOR_TOP - 70;
+      const frame = this.add.graphics().setDepth(2);
+      frame.fillStyle(0x14141c, 0.5).fillRoundedRect(x - 34, top - 70, 68, 68, 8);
+      frame.lineStyle(4, GRADE_COLORS[grade]).strokeRoundedRect(x - 34, top - 70, 68, 68, 8);
+      const icon = this.add.image(x, top - 36, dropIcon(ware.drop)).setScale(5).setDepth(3);
+      this.tweens.add({ targets: icon, y: icon.y - 6, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
+      const tag = this.add
+        .text(x, top + 8, `${ware.price} G`, { fontSize: '17px', color: '#ffe680', fontStyle: 'bold' })
+        .setOrigin(0.5)
+        .setDepth(3)
+        .setShadow(2, 2, '#000000', 0);
+      const prompt = createKeyPrompt(this, `구매하기 (${ware.price} G)`, `[${grade}] ${dropName(ware.drop)}`);
+      (prompt.list[3] as Phaser.GameObjects.Text).setColor(GRADE_CSS[grade]);
+      let sold = false;
+      const near = () => !sold && Math.abs(this.player.sprite.x - x) < 60;
+      this.events.on('update', () => prompt.active && prompt.setVisible(near()).setPosition(x + 20, top - 120));
+      this.input.keyboard!.on('keydown-H', () => {
+        if (!near()) return;
+        const run = getRun(this.registry);
+        if (run.gold < ware.price) return void floatText(this, x, top - 160, '골드가 모자라다', '#ff9a8a', 18);
+        if (ware.drop.type === 'item' && ware.drop.name === '체력 물약' && run.hp >= run.maxHp) return void floatText(this, x, top - 160, '체력이 이미 가득하다', '#ff9a8a', 18);
+        if (ware.drop.type === 'sword' && ware.drop.sword.atk <= run.sword.atk) return void say('자네 검이 더 좋군. 그건 필요 없겠어.');
+        const { ok, message } = applyDrop(this.registry, ware.drop);
+        if (!ok) return void floatText(this, x, top - 160, message, '#ff9a8a', 18);
+        updateRun(this.registry, (r) => ({ gold: r.gold - ware.price }));
+        sold = true;
+        prompt.destroy();
+        frame.destroy();
+        tag.setText('팔림').setColor('#9a9488');
+        this.tweens.add({ targets: icon, y: icon.y - 40, alpha: 0, duration: 300, onComplete: () => icon.destroy() });
+        floatText(this, x, top - 160, message, '#ffffff', 18);
+        say('고맙네. 용사의 가호가 함께하길.');
+      });
+    });
   }
 
   private placePiles() {
@@ -296,6 +371,9 @@ export class RoomScene extends Phaser.Scene {
     this.essence.update();
 
     this.monsters.update();
+    const near = this.nearExit();
+    this.exitPrompt.setVisible(near && this.exitOpen && !this.leaving).setPosition(this.exitX, FLOOR_TOP - 210);
+    if (near && !this.exitOpen) this.tryLeave();
     const boss = this.boss;
     if (boss?.active && !boss.getData('dead')) {
       const bar = this.bossBar!;

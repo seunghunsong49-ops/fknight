@@ -4,12 +4,12 @@ import { GhostKnight } from '../ghost';
 import { KINDS, Monsters } from '../monsters';
 import { createKeyPrompt } from '../prompt';
 import { Player } from '../player';
-import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun } from '../run';
+import { GHOST_CHANCE, ROOM_NAMES, RoomKind, getRun, newRun, shopIsNext, updateRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
 
 const GRAVITY = 1500;
 const ROOM_ORDER: RoomKind[] = ['loot', 'sword', 'gold'];
-const ROOM_ICONS: Record<RoomKind, string> = { loot: 'chest-closed', sword: 'sword-stone', gold: 'gold-pile' };
+const ROOM_ICONS: Record<RoomKind, string> = { loot: 'chest-closed', sword: 'sword-stone', gold: 'gold-pile', shop: 'shop-bag' };
 const ART_SCALE = 4;
 
 export class GameScene extends Phaser.Scene {
@@ -94,7 +94,8 @@ export class GameScene extends Phaser.Scene {
   /** 스테이지 끝에 돌문 하나를 세우고, 문 꼭대기 돌에 들어갈 방의 그림을 박아 넣는다. */
   private placeRoomDoors() {
     // 스테이지 끝에는 문이 하나: 어떤 방으로 이어지는지는 무작위
-    const kind = Phaser.Utils.Array.GetRandom(ROOM_ORDER);
+    // 방을 3개 지날 때마다 상점, 아니면 무작위 방
+    const kind: RoomKind = shopIsNext(getRun(this.registry)) ? 'shop' : Phaser.Utils.Array.GetRandom(ROOM_ORDER);
     [this.stage.exits[1]].forEach((exit) => {
       const door = this.add.image(exit.x, exit.y, 'door').setOrigin(0.5, 1).setScale(6);
       const top = door.y - door.displayHeight;
@@ -156,6 +157,7 @@ export class GameScene extends Phaser.Scene {
   private enterRoom(kind: RoomKind) {
     if (this.clearing) return;
     this.clearing = true;
+    updateRun(this.registry, (r) => (kind === 'shop' ? { lastShop: r.rooms } : { rooms: (r.rooms ?? 0) + 1 }));
     this.physics.pause();
     this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('room', { kind, level: this.level, mob: this.mainKind }));

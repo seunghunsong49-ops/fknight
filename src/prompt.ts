@@ -20,11 +20,12 @@ export function createKeyPrompt(scene: Phaser.Scene, label: string, title: strin
 }
 
 /** 화면 위로 떠올랐다 사라지는 문구. */
-export function floatText(scene: Phaser.Scene, x: number, y: number, message: string, color: string, size = 20) {
+export function floatText(scene: Phaser.Scene, x: number, y: number, message: string, color: string, size = 20): Phaser.GameObjects.Text {
   const text = scene.add
     .text(x, y, message, { fontSize: `${size}px`, color, fontStyle: 'bold', align: 'center', wordWrap: { width: 420 } })
     .setOrigin(0.5)
     .setDepth(10)
     .setShadow(2, 2, '#000000', 0);
   scene.tweens.add({ targets: text, y: y - 50, alpha: 0, delay: 700, duration: 900, onComplete: () => text.destroy() });
+  return text;
 }

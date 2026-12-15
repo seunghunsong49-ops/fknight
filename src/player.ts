@@ -292,7 +292,7 @@ export class Player {
 
   // ===== 황금 성기사 =====
 
-  /** U 황금 검진: 금빛 검 4자루가 몸 주위에 차례로 나타났다가 하나씩 날아간다. */
+  /** U 황금 검진: 금빛 검 5자루가 몸 주위에 차례로 나타났다가 하나씩 날아간다. */
   private goldenSwords() {
     const scene = this.scene;
     const spots = [
@@ -300,6 +300,7 @@ export class Player {
       [-10, -120],
       [35, -100],
       [-70, -40],
+      [70, -55],
     ];
     const swords: { img: Phaser.GameObjects.Image; ox: number; oy: number }[] = [];
     const follow = () => {
@@ -316,13 +317,13 @@ export class Player {
       });
     });
     spots.forEach((_, i) => {
-      scene.time.delayedCall(4 * 120 + 150 + i * 110, () => {
+      scene.time.delayedCall(spots.length * 120 + 150 + i * 110, () => {
         const s = swords[i];
         if (!s?.img.active) return;
         const dir = this.facing;
         s.img.setData('waiting', false);
         // 몸 높이로 내려와 칼끝을 앞으로 돌린 뒤 날아간다
-        const ty = this.center.y + (i - 1.5) * 14;
+        const ty = this.center.y + (i - (spots.length - 1) / 2) * 12;
         this.scene.tweens.add({
           targets: s.img,
           y: ty,
@@ -411,24 +412,40 @@ export class Player {
     this.projectile({ obj: wave, vx: dir * 650, life: 850, mult: 2.5, grow: 1.4, trail: 0xb36bff, shrink: 0.9 });
   }
 
-  /** O 난도질: 허공을 마구 가르고, 그 궤적이 검기 10개가 되어 앞으로 쏟아진다. */
+  /** O 난도질: 허공을 마구 가른 뒤, 남은 궤적 10개가 한꺼번에 앞으로 흩어지며 날아간다. */
   private flurry() {
     const scene = this.scene;
-    for (let i = 0; i < 10; i++) {
-      scene.time.delayedCall(i * 60, () => {
+    const N = 10;
+    const cuts: { img: Phaser.GameObjects.Image; dx: number; dy: number; angle: number }[] = [];
+    for (let i = 0; i < N; i++) {
+      scene.time.delayedCall(i * 55, () => {
         if (this.dead) return;
         const dir = this.facing;
-        this.animateSword(i % 2 ? 120 : -80, i % 2 ? -80 : 120, 55, 10);
-        const ox = this.sprite.x + dir * Phaser.Math.Between(40, 90);
-        const oy = this.center.y + Phaser.Math.Between(-60, 50);
-        const angle = Phaser.Math.Between(-25, 25);
-        const cut = scene.add.image(ox, oy, 'slash').setScale(4).setAngle(angle).setFlipX(dir < 0).setTint(0xd9b3ff).setDepth(6);
-        scene.tweens.add({ targets: cut, alpha: 0, duration: 140, onComplete: () => cut.destroy() });
-        const wave = scene.add.image(ox, oy, 'sword-wave').setScale(5).setFlipX(dir < 0).setAngle(angle * 0.4).setTint(0xe6d0ff);
-        const rad = Phaser.Math.DegToRad(angle * 0.4);
-        this.projectile({ obj: wave, vx: dir * 1050 * Math.cos(rad), vy: 1050 * Math.sin(rad) * dir, life: 520, mult: 1, trail: 0xb36bff });
+        this.animateSword(i % 2 ? 120 : -80, i % 2 ? -80 : 120, 50, 10);
+        const dx = Phaser.Math.Between(35, 95);
+        const dy = Phaser.Math.Between(-70, 50);
+        const angle = Phaser.Math.Between(-35, 35);
+        const img = scene.add.image(this.sprite.x + dir * dx, this.center.y + dy, 'slash')
+          .setScale(4).setAngle(angle).setFlipX(dir < 0).setTint(0xd9b3ff).setDepth(6).setAlpha(0.95);
+        cuts.push({ img, dx, dy, angle });
       });
     }
+    // 다 휘두른 뒤 궤적이 동시에 검기가 되어 부채꼴로 흩어진다
+    scene.time.delayedCall(N * 55 + 120, () => {
+      const dir = this.facing;
+      cuts.forEach((c, i) => {
+        const x = this.sprite.x + dir * c.dx;
+        const y = this.center.y + c.dy;
+        c.img.destroy();
+        const spread = -30 + (60 * i) / (N - 1) + Phaser.Math.Between(-4, 4);
+        const rad = Phaser.Math.DegToRad(spread);
+        const flash = scene.add.circle(x, y, 18, 0xe6d0ff, 0.8).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+        scene.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
+        const wave = scene.add.image(x, y, 'sword-wave').setScale(5).setFlipX(dir < 0).setAngle(spread * dir).setTint(0xe6d0ff);
+        const speed = Phaser.Math.Between(950, 1150);
+        this.projectile({ obj: wave, vx: dir * speed * Math.cos(rad), vy: speed * Math.sin(rad), life: 560, mult: 1, trail: 0xb36bff });
+      });
+    });
   }
 
   // ===== 견습 기사 =====
