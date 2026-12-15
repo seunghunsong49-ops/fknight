@@ -3,7 +3,7 @@ import { EssenceDrops } from '../essence';
 import { KINDS, Monsters, stageScale, tempoScale } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { BROKEN_FAITH, effectsOf, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
+import { effectsOf, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -211,7 +211,6 @@ export class RoomScene extends Phaser.Scene {
         const run = getRun(this.registry);
         if (run.gold < ware.price) return void floatText(this, x, top - 160, '골드가 모자라다', '#ff9a8a', 18);
         if (ware.drop.type === 'item' && ware.drop.name === '체력 물약' && run.hp >= run.maxHp) return void floatText(this, x, top - 160, '체력이 이미 가득하다', '#ff9a8a', 18);
-        if (ware.drop.type === 'sword' && ware.drop.sword.name !== BROKEN_FAITH && ware.drop.sword.atk <= run.sword.atk) return void say('자네 검이 더 좋군. 그건 필요 없겠어.');
         const { ok, message, combo } = applyDrop(this.registry, ware.drop);
         if (combo) this.faithFlash();
         if (!ok) return void floatText(this, x, top - 160, message, '#ff9a8a', 18);

@@ -3,8 +3,10 @@ import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, ALL_SWORDS, SWORD_DESC, SWORD_ICONS, ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT, effectsOf, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, ALL_SWORDS, SWORD_DESC, SWORD_ICONS, ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT, effectsOf, attackPower, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
 
+/** 무기 목록에 보이는 무기(기본 검 제외) */
+const SWORDS_IN_BAG = ALL_SWORDS.slice(1);
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
 const FONT = { fontFamily: 'sans-serif' };
@@ -319,7 +321,7 @@ export class UIScene extends Phaser.Scene {
       ['각성', `${run.awaken}단계`, `의문의 기사(스테이지마다 20%)에게 정수 ${ESSENCE_FOR_AWAKEN.slice(1).join('/')}개를 바치면 각성. 단계마다 체력 +${AWAKEN_HP}, 피해 ${AWAKEN_DAMAGE.map((m) => `×${m}`).join('→')}.`],
       ['몬스터의 정수', `${run.essence}개`, '몬스터를 쓰러뜨리면 확률로 떨어지는 보랏빛 구슬. 일반 몬스터는 5%, 보스는 반드시 3개. 닿으면 모이고, 의문의 기사에게 [H]로 바친다.'],
       ['체력', `${run.hp} / ${run.maxHp}`, '0이 되면 쓰러지고 스테이지 1부터 다시 시작한다. 적의 공격에 맞으면 1 줄고, 맞으면 잠깐 기절한다.'],
-      ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. (검 공격력 ${run.sword.atk} × 2 + 1) × 각성 배율 ${AWAKEN_DAMAGE[run.awaken]}.`],
+      ['공격력', `${swordDamage(run)}`, `기본 공격 한 번의 피해. (공격력 ${attackPower(run)} × 2 + 1) × 각성 배율 ${AWAKEN_DAMAGE[run.awaken]} × 아이템 배율.`],
       ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초`, '기본 공격 사이의 최소 간격.'],
       ['이동 속도', `${SPEED}`, '1초에 움직이는 거리(픽셀). 약 4칸.'],
       ['점프 높이', '약 2칸', '언덕 한 칸은 걸어서는 못 오르고 점프해야 한다.'],
@@ -348,32 +350,33 @@ export class UIScene extends Phaser.Scene {
     const nameText = this.txt(c, x, top, run.sword.name, GRADE_CSS[grade], 24, 0, true);
     this.txt(c, x + nameText.width + 12, top + 6, `${grade} 등급`, GRADE_CSS[grade], 15, 0, true);
     this.txt(c, x, top + 38, SWORD_DESC[run.sword.name] ?? '', '#9a9488', 14, W - x - 30);
+    const fx = effectsOf(run);
+    const held = run.items.filter((n) => ALL_SWORDS.some((sw) => sw.name === n));
     const info: [string, string][] = [
-      ['검 공격력', `${run.sword.atk}`],
+      ['공격력', `${attackPower(run)}  (검 ${run.sword.atk} + 가방 속 무기 ${fx.atk})`],
       ['한 방 피해', `${swordDamage(run)}`],
-      ['공격 속도', `${((ATTACK_COOLDOWN * effectsOf(run).attackCd) / 1000).toFixed(2)}초에 1번`],
-      ['사거리', '검 길이만큼 (각성해 검이 커지면 늘어난다)'],
-      ['능력', SWORD_EFFECT_TEXT[run.sword.name] || '없음'],
+      ['공격 속도', `${((ATTACK_COOLDOWN * fx.attackCd) / 1000).toFixed(2)}초에 1번`],
+      ['가방 속 무기', held.length ? held.join(', ') : '없음'],
     ];
     info.forEach(([k, v], i) => {
       this.txt(c, x, top + 74 + i * 26, k, '#ffe680', 15, 0, true);
-      this.txt(c, x + 110, top + 74 + i * 26, v, '#ffffff', 15);
+      this.txt(c, x + 110, top + 74 + i * 26, v, '#ffffff', 15, W - x - 140);
     });
 
-    // 검 등급표: 지금 검보다 좋은 검은 아직 모르는 것으로 표시
+    // 무기 목록: 무기는 바꿔 드는 게 아니라 가방에 들어가 능력만 더한다
     const y0 = top + 190;
     this.txt(c, 30, y0, '무기 목록', '#ffe680', 17, 0, true);
-    this.txt(c, 120, y0 + 2, '등급: C 흰색 < B 초록 < A 파랑 < S 보라. 무기는 검 방 보스와 상점에서 얻고, 한 번 얻은 무기는 다시 나오지 않는다. 약한 무기는 자동으로 팔린다.', '#9a9488', 13, W - 150);
-    const seen = new Set([...(run.obtained ?? []), run.sword.name, '나무 검']);
-    ALL_SWORDS.forEach((sw, i) => {
+    this.txt(c, 120, y0 + 2, '무기는 바꿔 들지 않고 가방에 들어가 공격력과 능력을 더한다(여러 개면 모두 겹친다). 검 방 보스와 상점에서 얻고, 한 번 얻은 무기는 다시 나오지 않는다.', '#9a9488', 13, W - 150);
+    const seen = new Set([...(run.obtained ?? []), ...run.items]);
+    SWORDS_IN_BAG.forEach((sw, i) => {
       const y = y0 + 46 + i * 26;
       const known = seen.has(sw.name);
-      const current = sw.name === run.sword.name;
-      this.txt(c, 40, y, current ? '▶' : '', '#ffe680', 15);
+      const inBag = run.items.includes(sw.name);
+      this.txt(c, 40, y, inBag ? '▶' : '', '#ffe680', 15);
       const g = gradeOf(sw.name);
       this.txt(c, 64, y, g, known ? GRADE_CSS[g] : '#5a5560', 15, 0, true);
-      this.txt(c, 90, y, known ? sw.name : '???', known ? GRADE_CSS[g] : '#5a5560', 15, 0, current);
-      this.txt(c, 280, y, known ? `공격력 ${sw.atk}` : '', '#9a9488', 14);
+      this.txt(c, 90, y, known ? sw.name : '???', known ? GRADE_CSS[g] : '#5a5560', 15, 0, inBag);
+      this.txt(c, 280, y, known ? SWORD_EFFECT_TEXT[sw.name] ?? '' : '', '#9a9488', 13, W - 310);
     });
   }
 

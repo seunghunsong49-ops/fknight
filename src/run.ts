@@ -110,8 +110,6 @@ export const ITEM_ICONS: Record<string, string> = {
   '왕의 왕관': 'item-crown',
   '세계수의 정수': 'item-worldtree',
   '초대용사의 건틀릿': 'item-gauntlet',
-  // 가방에 들어간 부러진 신념(조합 재료)
-  '부러진 신념': 'weapon-broken-faith',
 };
 
 export const SWORD_ICONS: Record<string, string> = {
@@ -142,10 +140,10 @@ export const ITEM_DESC: Record<string, string> = {
 
 export const SWORD_DESC: Record<string, string> = {
   '나무 검': '훈련용 나무 검. 없는 것보단 낫다.',
-  '부러진 신념': '반쯤 부러진 칼. 신념의 목걸이와 함께 지니면 부러지지 않은 신념이 된다.',
+  '부러진 신념': '반쯤 부러진 칼. 신념의 목걸이와 함께 지니면 다시 이어진다.',
   '비명의 단도': '벨 때마다 가느다란 비명 소리가 나는 단도.',
   '비격진천뢰': '하늘을 울리는 쇠 폭탄. 휘두르면 묵직하게 내려친다.',
-  '저격수의 활': '먼 곳의 적을 노리는 활. 휘두르는 대신 화살을 쏜다(관통).',
+  '저격수의 활': '먼 곳의 적을 노리는 활.',
   '에테르': '빛으로 벼린 듯 투명한 검.',
   '파천검도': '하늘을 가른다는 넓은 검.',
   '부러지지 않은 신념': '부러진 신념이 신념의 목걸이와 이어져 다시 태어난 검. 다시는 부러지지 않는다.',
@@ -206,6 +204,9 @@ export interface Effects {
   quakeEvery: number;
   faithWave: boolean;
   wideSwing: number;
+  /** 가방 속 무기들이 더해 주는 공격력 */
+  atk: number;
+  bow: boolean;
 }
 
 export const ITEM_EFFECT_TEXT: Record<string, string> = {
@@ -223,17 +224,22 @@ export const ITEM_EFFECT_TEXT: Record<string, string> = {
 
 export const SWORD_EFFECT_TEXT: Record<string, string> = {
   '나무 검': '',
-  '부러진 신념': '신념의 목걸이와 합쳐진다',
-  '비명의 단도': '공격 속도 +45%',
-  '비격진천뢰': '벤 자리에서 폭발이 일어나 주변 적에게도 피해',
-  '저격수의 활': '관통하는 화살을 쏨 · 공격 속도 +15%',
-  '에테르': '휘두를 때마다 빛의 검기가 날아감 · 이동 속도 +10%',
-  '파천검도': '베는 범위 1.4배 · 3번째 공격마다 땅을 갈라 파동',
-  '부러지지 않은 신념': '휘두를 때마다 금빛 검기 · 최대 체력 +2 · 피해 +15% · 공격 속도 +20%',
+  '부러진 신념': '공격력 +2 · 신념의 목걸이와 합쳐진다',
+  '비명의 단도': '공격력 +4 · 공격 속도 +45%',
+  '비격진천뢰': '공격력 +6 · 벤 자리에서 폭발이 일어나 주변 적에게도 피해',
+  '저격수의 활': '공격력 +7 · 휘두를 때 관통 화살도 함께 쏨 · 공격 속도 +15%',
+  '에테르': '공격력 +10 · 휘두를 때마다 빛의 검기가 날아감 · 이동 속도 +10%',
+  '파천검도': '공격력 +11 · 베는 범위 1.4배 · 3번째 공격마다 땅을 갈라 파동',
+  '부러지지 않은 신념': '공격력 +14 · 휘두를 때마다 금빛 검기 · 최대 체력 +2 · 피해 +15% · 공격 속도 +20%',
 };
 
+// 가방에 든 무기도 아이템처럼 그림·설명·효과를 보여 준다
+Object.assign(ITEM_ICONS, SWORD_ICONS);
+Object.assign(ITEM_DESC, SWORD_DESC);
+Object.assign(ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT);
+
 export function effectsOf(run: RunState): Effects {
-  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, bomb: false, etherWave: false, quakeEvery: 0, faithWave: false, wideSwing: 1 };
+  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, bomb: false, etherWave: false, quakeEvery: 0, faithWave: false, wideSwing: 1, atk: 0, bow: false };
   for (const name of run.items) {
     switch (name) {
       case '신념의 목걸이': e.maxHp += 1; break;
@@ -247,13 +253,18 @@ export function effectsOf(run: RunState): Effects {
       case '초대용사의 건틀릿': e.damage *= 1.3; e.attackCd /= 1.25; e.maxHp += 1; e.speed *= 1.1; break;
     }
   }
-  switch (run.sword.name) {
-    case '비명의 단도': e.attackCd /= 1.45; break;
-    case '비격진천뢰': e.bomb = true; break;
-    case '저격수의 활': e.attackCd /= 1.15; break;
-    case '에테르': e.etherWave = true; e.speed *= 1.1; break;
-    case '파천검도': e.wideSwing = 1.4; e.quakeEvery = 3; break;
-    case '부러지지 않은 신념': e.faithWave = true; e.maxHp += 2; e.damage *= 1.15; e.attackCd /= 1.2; break;
+  // 무기도 가방에 들어가 능력만 더한다(들고 있는 검은 바뀌지 않는다)
+  for (const name of run.items) {
+    const w = ALL_SWORDS.find((sw) => sw.name === name);
+    if (w) e.atk += w.atk;
+    switch (name) {
+      case '비명의 단도': e.attackCd /= 1.45; break;
+      case '비격진천뢰': e.bomb = true; break;
+      case '저격수의 활': e.bow = true; e.attackCd /= 1.15; break;
+      case '에테르': e.etherWave = true; e.speed *= 1.1; break;
+      case '파천검도': e.wideSwing *= 1.4; e.quakeEvery = 3; break;
+      case '부러지지 않은 신념': e.faithWave = true; e.maxHp += 2; e.damage *= 1.15; e.attackCd /= 1.2; break;
+    }
   }
   return e;
 }
@@ -270,7 +281,8 @@ function syncHpBonus(before: RunState, after: RunState) {
 /** 각성 단계별 피해 배율과 단계마다 늘어나는 최대 체력 */
 export const AWAKEN_DAMAGE = [1, 1.3, 1.7, 2.2];
 export const AWAKEN_HP = 2;
-export const swordDamage = (run: RunState) => Math.round((run.sword.atk * 2 + 1) * (AWAKEN_DAMAGE[run.awaken] ?? 1) * effectsOf(run).damage);
+export const attackPower = (run: RunState) => run.sword.atk + effectsOf(run).atk;
+export const swordDamage = (run: RunState) => Math.round((attackPower(run) * 2 + 1) * (AWAKEN_DAMAGE[run.awaken] ?? 1) * effectsOf(run).damage);
 
 export type Drop = { type: 'sword'; sword: Sword } | { type: 'item'; name: string };
 
@@ -344,15 +356,13 @@ export const dropGrade = (drop: Drop) => gradeOf(dropName(drop));
 
 /** 부러진 신념(든 무기나 가방)과 신념의 목걸이가 함께 있으면 부러지지 않은 신념이 된다. */
 function tryFaithCombo(run: RunState): boolean {
-  const hasBlade = run.sword.name === BROKEN_FAITH || run.items.includes(BROKEN_FAITH);
-  if (!hasBlade || !run.items.includes(FAITH_NECKLACE)) return false;
-  run.items = run.items.filter((n) => n !== BROKEN_FAITH && n !== FAITH_NECKLACE);
-  run.sword = UNBROKEN_FAITH;
+  if (!run.items.includes(BROKEN_FAITH) || !run.items.includes(FAITH_NECKLACE)) return false;
+  run.items = [...run.items.filter((n) => n !== BROKEN_FAITH && n !== FAITH_NECKLACE), UNBROKEN_FAITH.name];
   run.obtained = [...run.obtained, UNBROKEN_FAITH.name];
   return true;
 }
 
-const COMBO_MESSAGE = '부러진 신념과 신념의 목걸이가 공명한다…\n부러지지 않은 신념! (공격력 14)';
+const COMBO_MESSAGE = '부러진 신념과 신념의 목걸이가 공명한다…\n부러지지 않은 신념! (공격력 +14)';
 
 /** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. combo면 부러지지 않은 신념이 만들어졌다. */
 export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string; combo?: boolean } {
@@ -361,27 +371,16 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
   run.obtained = [...(run.obtained ?? [])];
   let message: string;
   if (drop.type === 'sword') {
+    // 무기도 가방에 들어가 능력만 더한다
     const found = drop.sword;
+    if (run.items.length >= BAG_SIZE) return { ok: false, message: `가방이 가득 찼다 (${BAG_SIZE}/${BAG_SIZE})` };
+    run.items = [...run.items, found.name];
     run.obtained.push(found.name);
-    if (found.name === BROKEN_FAITH && run.items.includes(FAITH_NECKLACE)) {
-      run.items = run.items.filter((n) => n !== FAITH_NECKLACE);
-      run.sword = UNBROKEN_FAITH;
-      run.obtained.push(UNBROKEN_FAITH.name);
+    message = `${found.name} 획득! 공격력 +${found.atk} (${run.items.length}/${BAG_SIZE})`;
+    if (tryFaithCombo(run)) {
       syncHpBonus(before, run);
       registry.set('run', run);
       return { ok: true, message: COMBO_MESSAGE, combo: true };
-    }
-    if (found.atk > run.sword.atk) {
-      run.sword = found;
-      message = `${found.name} 획득! (공격력 ${found.atk})`;
-    } else if (found.name === BROKEN_FAITH && run.items.length < BAG_SIZE) {
-      // 조합 재료라 팔지 않고 가방에 넣어 둔다
-      run.items = [...run.items, BROKEN_FAITH];
-      message = `${found.name}… 버리지 못하고 가방에 넣었다 (${run.items.length}/${BAG_SIZE})`;
-    } else {
-      const refund = found.atk * 5;
-      run.gold += refund;
-      message = `${found.name}... 지금 무기가 더 좋다. 팔아서 +${refund} 골드`;
     }
   } else if (drop.name === '체력 물약') {
     // 체력 물약은 가방에 넣지 않고 그 자리에서 마신다.

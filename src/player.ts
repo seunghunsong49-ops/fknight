@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, SWORD_GRIP, knightKey, swordKey } from './art';
 import { touch } from './input';
-import { BOW, effectsOf, tryRevive, MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
+import { effectsOf, tryRevive, MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
 
 export const SPEED = 260;
 export const JUMP_VELOCITY = -620;
@@ -706,14 +706,11 @@ export class Player {
     this.nextAttack = now + ATTACK_COOLDOWN * fx.attackCd;
 
     const dir = this.facing;
-    // 저격수의 활: 휘두르지 않고 화살을 쏜다(관통)
-    if (getRun(this.scene.registry).sword.name === BOW) {
+    // 저격수의 활: 휘두르면서 관통 화살도 함께 쏜다
+    if (fx.bow) {
       const { x, y } = this.center;
       const arrow = this.scene.add.image(x + dir * 30, y - 8, 'arrow').setScale(4).setFlipX(dir < 0);
-      this.projectile({ obj: arrow, vx: dir * 1300, life: 700, mult: 1, glow: false, shrink: 1 });
-      this.scene.tweens.add({ targets: this.sprite, x: this.sprite.x - dir * 4, duration: 60, yoyo: true });
-      if (this.swordAuraActive) this.fireSwordWave(dir);
-      return;
+      this.projectile({ obj: arrow, vx: dir * 1300, life: 700, mult: 0.7, glow: false, shrink: 1 });
     }
     // 검을 위로 들었다가 앞으로 내려친다. 검이 앞을 지날 때 베기 궤적이 남는다.
     this.animateSword(-80, 100, Player.SWING_MS);
