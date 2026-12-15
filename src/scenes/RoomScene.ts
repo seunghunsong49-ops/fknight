@@ -73,8 +73,10 @@ export class RoomScene extends Phaser.Scene {
     this.ground = this.add.rectangle(0, FLOOR_TOP, width, 1200).setOrigin(0, 0);
     this.physics.add.existing(this.ground, true);
 
-    // 나가는 돌문(오른쪽)
-    const exitDoor = this.add.image(width - 110, FLOOR_TOP, 'door').setOrigin(0.5, 1).setScale(6).setDepth(-3);
+    if (this.kind === 'shop') this.drawTentInterior(grass, soil);
+
+    // 나가는 문(오른쪽): 상점은 천막 휘장, 나머지는 돌문
+    const exitDoor = this.add.image(width - 110, FLOOR_TOP, this.kind === 'shop' ? 'tent-flap' : 'door').setOrigin(0.5, 1).setScale(6).setDepth(-3);
     this.exitX = exitDoor.x;
     this.exitPrompt = createKeyPrompt(this, '나가기', '다음 스테이지로');
 
@@ -111,6 +113,48 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** 상점: 초대 용사의 후손이 운영한다. 진열대의 물건 앞에서 H로 산다. */
+  /** 상점 내부: 하늘과 풀밭을 보라 천막 벽과 깔개로 덮는다. */
+  private drawTentInterior(grass: Phaser.GameObjects.TileSprite, soil: Phaser.GameObjects.TileSprite) {
+    const w = this.width;
+    const top = FLOOR_TOP - 1400;
+    const g = this.add.graphics().setDepth(-9);
+    // 세로 줄무늬 천
+    const stripe = 64;
+    for (let x = 0, i = 0; x < w; x += stripe, i++) {
+      g.fillStyle(i % 2 ? 0x6e3a9c : 0x5a2d84, 1).fillRect(x, top, stripe, FLOOR_TOP - top);
+      g.fillStyle(0x000000, 0.12).fillRect(x + stripe - 6, top, 6, FLOOR_TOP - top);
+    }
+    // 위로 갈수록 어둡게
+    g.fillGradientStyle(0x1a0b28, 0x1a0b28, 0x1a0b28, 0x1a0b28, 0.85, 0.85, 0, 0);
+    g.fillRect(0, FLOOR_TOP - 620, w, 380);
+    g.fillStyle(0x1a0b28, 0.85).fillRect(0, top, w, FLOOR_TOP - 620 - top);
+    // 금빛 띠와 물결 술
+    const band = FLOOR_TOP - 470;
+    g.fillStyle(0xc99a2e, 1).fillRect(0, band, w, 14);
+    g.fillStyle(0xffd866, 1).fillRect(0, band, w, 4);
+    for (let x = 16; x < w; x += 32) g.fillStyle(0xe8b642, 1).fillCircle(x, band + 18, 9);
+    // 기둥
+    for (const x of [24, w - 24]) {
+      g.fillStyle(0x4a2e1c, 1).fillRect(x - 10, band, 20, FLOOR_TOP - band);
+      g.fillStyle(0x6b4428, 1).fillRect(x - 10, band, 6, FLOOR_TOP - band);
+    }
+    // 매달린 등불
+    for (const x of [w * 0.3, w * 0.5]) {
+      g.lineStyle(3, 0x2a1240).lineBetween(x, band + 14, x, band + 90);
+      const lamp = this.add.circle(x, band + 104, 16, 0xffc94a).setDepth(-8);
+      this.add.circle(x, band + 104, 46, 0xffc94a, 0.18).setDepth(-8).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: lamp, alpha: 0.75, yoyo: true, repeat: -1, duration: 800 + Math.random() * 400 });
+    }
+    // 바닥: 풀 대신 나무 바닥과 깔개
+    grass.setVisible(false);
+    soil.setVisible(false);
+    const f = this.add.graphics().setDepth(-1);
+    f.fillStyle(0x3a2418, 1).fillRect(0, FLOOR_TOP, w, 1200);
+    for (let y = FLOOR_TOP; y < FLOOR_TOP + 400; y += 22) f.fillStyle(0x2a1810, 1).fillRect(0, y, w, 3);
+    f.fillStyle(0x8a2f4a, 1).fillRect(140, FLOOR_TOP, w - 330, 26);
+    f.fillStyle(0xe8b642, 1).fillRect(140, FLOOR_TOP + 4, w - 330, 3).fillRect(140, FLOOR_TOP + 19, w - 330, 3);
+  }
+
   private placeShop() {
     const cx = this.width * 0.68;
     // 가게 뒤 깃발(용사 문장)과 계산대, 주인

@@ -97,9 +97,11 @@ export class GameScene extends Phaser.Scene {
     // 방을 3개 지날 때마다 상점, 아니면 무작위 방
     const kind: RoomKind = shopIsNext(getRun(this.registry)) ? 'shop' : Phaser.Utils.Array.GetRandom(ROOM_ORDER);
     [this.stage.exits[1]].forEach((exit) => {
-      const door = this.add.image(exit.x, exit.y, 'door').setOrigin(0.5, 1).setScale(6);
+      // 상점은 돌문 대신 은밀한 보라 천막
+      const shop = kind === 'shop';
+      const door = this.add.image(exit.x, exit.y, shop ? 'shop-tent' : 'door').setOrigin(0.5, 1).setScale(6);
       const top = door.y - door.displayHeight;
-      const icon = this.add.image(exit.x, top + 24, ROOM_ICONS[kind]);
+      const icon = this.add.image(exit.x, top + (shop ? 52 : 24), ROOM_ICONS[kind]);
       icon.setScale(34 / icon.height);
 
       const prompt = createKeyPrompt(this, '들어가기', ROOM_NAMES[kind]);

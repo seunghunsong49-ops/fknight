@@ -291,6 +291,7 @@ export function createPlatformTexture(scene: Phaser.Scene) {
 
 /** 스테이지 끝 돌문(20x28): 돌을 쌓은 아치, 안쪽은 새까만 통로. */
 export function createDoorTexture(scene: Phaser.Scene) {
+  createTentTextures(scene);
   const W = 20;
   const H = 28;
   const tex = scene.textures.createCanvas('door', W, H)!;
@@ -335,6 +336,87 @@ export function createDoorTexture(scene: Phaser.Scene) {
     }
   }
   tex.refresh();
+}
+
+/** 상점 천막(28x26): 보라 줄무늬 원뿔 지붕, 금빛 술 장식, 가운데 어두운 입구. */
+function createTentTextures(scene: Phaser.Scene) {
+  const W = 28;
+  const H = 26;
+  const tex = scene.textures.createCanvas('shop-tent', W, H)!;
+  const ctx = tex.getContext();
+  const px = (x: number, y: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, 1, 1);
+  };
+  const cx = (W - 1) / 2;
+  const roofHW = (y: number) => ((y - 3) / 9) * 13.5 + 0.5;
+  const inRoof = (x: number, y: number) => y >= 3 && y <= 12 && Math.abs(x - cx) <= roofHW(y);
+  const inWall = (x: number, y: number) => y >= 13 && y <= 25 && x >= 2 && x <= 25;
+  const inside = (x: number, y: number) => inRoof(x, y) || inWall(x, y);
+  const openHW = (y: number) => (y - 15) * 0.4 + 0.6;
+  const inOpen = (x: number, y: number) => y >= 15 && Math.abs(x - cx) <= openHW(y);
+  // 깃대와 금빛 깃발
+  for (let y = 0; y < 3; y++) px(13, y, '#5a3a1a'), px(14, y, '#5a3a1a');
+  px(15, 0, '#e8b642'), px(16, 0, '#e8b642'), px(17, 0, '#ffd866'), px(15, 1, '#c99a2e'), px(16, 1, '#e8b642');
+  for (let y = 3; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || y === H - 1;
+      if (edge) {
+        px(x, y, '#2a1240');
+        continue;
+      }
+      if (inOpen(x, y)) {
+        const rim = !inOpen(x - 1, y) || !inOpen(x + 1, y);
+        px(x, y, rim ? '#d9b3ff' : y > 22 ? '#24142f' : '#140a1c');
+        continue;
+      }
+      // 지붕 아래 금빛 띠와 물결 술
+      if (y === 12 || y === 13) {
+        px(x, y, y === 12 ? '#ffd866' : '#c99a2e');
+        continue;
+      }
+      if (y === 14 && x % 3 === 1) {
+        px(x, y, '#e8b642');
+        continue;
+      }
+      let stripe: number;
+      if (y <= 12) stripe = Math.floor(((x - cx) / Math.max(roofHW(y), 1)) * 4.5 + 10) % 2;
+      else stripe = Math.floor((x - 2) / 3) % 2;
+      const light = y <= 12 ? x < cx : x < 6;
+      const c = stripe ? (light ? '#c08ae8' : '#a66fd6') : light ? '#8a4fc0' : '#6e3a9c';
+      px(x, y, c);
+    }
+  }
+  tex.refresh();
+
+  // 천막 안에서 본 출구(16x26): 묶어 올린 보라 휘장 사이로 바깥 풀밭이 보인다.
+  const FW = 16;
+  const ft = scene.textures.createCanvas('tent-flap', FW, H)!;
+  const fc = ft.getContext();
+  const fp = (x: number, y: number, c: string) => {
+    fc.fillStyle = c;
+    fc.fillRect(x, y, 1, 1);
+  };
+  const fcx = (FW - 1) / 2;
+  for (let y = 0; y < H; y++) {
+    // 열린 틈은 위에서 좁고 아래로 넓다
+    const hw = y < 3 ? 0 : Math.min(5, (y - 3) * 0.45 + 1);
+    for (let x = 0; x < FW; x++) {
+      const d = Math.abs(x - fcx);
+      if (d <= hw) {
+        fp(x, y, y >= 22 ? (y === 22 ? '#9be070' : '#4f9a35') : y > 14 ? '#bfe3ff' : '#8cc4f2');
+      } else if (d <= hw + 1) {
+        fp(x, y, '#d9b3ff');
+      } else {
+        const fold = Math.floor(d * 1.3 + y * 0.15) % 2;
+        fp(x, y, x === 0 || x === FW - 1 ? '#2a1240' : fold ? '#8a4fc0' : '#6e3a9c');
+      }
+    }
+  }
+  // 금빛 끈으로 휘장을 묶어 둠
+  for (const x of [1, 2, 3, 12, 13, 14]) fp(x, 13, '#e8b642');
+  ft.refresh();
 }
 
 const CHEST_BOTTOM = [
