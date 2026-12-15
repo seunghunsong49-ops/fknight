@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { EssenceDrops } from '../essence';
+import { EssenceDrops, absorbLater } from '../essence';
 import { KINDS, Monsters, stageScale, tempoScale } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
@@ -8,7 +8,9 @@ import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
 const FLOOR_TOP = WORLD_BOTTOM - TILE * 3;
-const PILE_HITS = 4;
+/** 골드 방 무더기: 하나뿐이라 크고 여러 번 때려야 한다. */
+const PILE_HITS = 12;
+const PILE_SCALE = ART + 3;
 
 type Boss = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
 
@@ -96,7 +98,6 @@ export class RoomScene extends Phaser.Scene {
 
     this.coins = this.physics.add.group();
     this.physics.add.collider(this.coins, this.ground);
-    this.physics.add.overlap(knight, this.coins, (_k, coin) => this.collectCoin(coin as Phaser.Physics.Arcade.Image));
 
     if (this.kind === 'gold') this.placePiles();
     else if (this.kind === 'shop') this.placeShop();
@@ -227,12 +228,9 @@ export class RoomScene extends Phaser.Scene {
   }
 
   private placePiles() {
-    const count = 3 + Math.min(2, Math.floor(this.level / 2));
-    for (let i = 0; i < count; i++) {
-      const x = 360 + ((this.width - 640) * i) / Math.max(1, count - 1);
-      const image = this.add.image(x, FLOOR_TOP, 'gold-pile').setOrigin(0.5, 1).setScale(ART + 1);
-      this.piles.push({ image, hits: PILE_HITS });
-    }
+    // 방 가운데 큰 골드 무더기 하나
+    const image = this.add.image(this.width / 2, FLOOR_TOP, 'gold-pile').setOrigin(0.5, 1).setScale(PILE_SCALE);
+    this.piles.push({ image, hits: PILE_HITS });
   }
 
   private spawnBoss() {
@@ -277,10 +275,10 @@ export class RoomScene extends Phaser.Scene {
       this.burstCoins(pile.image.x, pile.image.y - 40, 3 + Phaser.Math.Between(0, 2));
       this.tweens.add({ targets: pile.image, scaleX: pile.image.scaleX * 1.1, scaleY: pile.image.scaleY * 0.85, duration: 60, yoyo: true });
       if (pile.hits === 0) {
-        this.burstCoins(pile.image.x, pile.image.y - 40, 6);
+        this.burstCoins(pile.image.x, pile.image.y - 60, 12);
         this.tweens.add({ targets: pile.image, alpha: 0, scaleY: 0, duration: 250, onComplete: () => pile.image.destroy() });
       } else {
-        pile.image.setScale((ART + 1) * (0.6 + (0.4 * pile.hits) / PILE_HITS));
+        pile.image.setScale(PILE_SCALE * (0.5 + (0.5 * pile.hits) / PILE_HITS));
       }
     }
 
@@ -293,13 +291,13 @@ export class RoomScene extends Phaser.Scene {
       coin.setScale(ART).setDepth(3);
       coin.setVelocity(Phaser.Math.Between(-220, 220), Phaser.Math.Between(-520, -320));
       coin.setBounce(0.4).setDrag(120, 0);
-      // 바로 줍지 않도록 잠깐 뒤부터 주울 수 있게
-      coin.setData('readyAt', this.time.now + 250);
+      // 닿아도 먹지 않고, 1초 뒤 저절로 기사에게 들어온다
+      absorbLater(this, coin, this.player, () => this.collectCoin(coin));
     }
   }
 
   private collectCoin(coin: Phaser.Physics.Arcade.Image) {
-    if (!coin.active || this.time.now < coin.getData('readyAt')) return;
+    if (!coin.active) return;
     const value = Math.max(1, Math.round(this.level * effectsOf(getRun(this.registry)).gold));
     coin.destroy();
     updateRun(this.registry, (r) => ({ gold: r.gold + value }));
