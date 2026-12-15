@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
 import { GhostKnight } from '../ghost';
-import { Monsters } from '../monsters';
+import { KINDS, Monsters } from '../monsters';
 import { Player } from '../player';
 import { GHOST_CHANCE, RoomKind, getRun, newRun } from '../run';
 import { Stage, TILE, WORLD_BOTTOM, generateStage, surfaceY } from '../stage';
@@ -20,6 +20,8 @@ export class GameScene extends Phaser.Scene {
   private stage!: Stage;
   private level = 1;
   private clearing = false;
+  /** 이 스테이지의 대표 몬스터(KINDS 번호). 전리품 방 보스는 이 몬스터의 강화판. */
+  private mainKind = 0;
 
   constructor() {
     super('game');
@@ -45,7 +47,8 @@ export class GameScene extends Phaser.Scene {
     const knight = this.player.sprite;
     this.physics.add.collider(knight, solids);
     this.essence = new EssenceDrops(this, solids, this.player);
-    this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath());
+    this.mainKind = this.level === 1 ? 0 : Phaser.Math.Between(0, KINDS.length - 1);
+    this.monsters = new Monsters(this, solids, this.player, this.essence, this.level, () => this.checkDeath(), this.mainKind);
     this.player.onAttack = (hitbox, hitSet) => this.monsters.hit(hitbox, hitSet);
     this.spawnMonsters();
     this.placeRoomDoors(knight);
@@ -82,10 +85,11 @@ export class GameScene extends Phaser.Scene {
     this.ghost = new GhostKnight(this, knight.x + 160 * (knight.flipX ? -1 : 1), knight.body.bottom, this.player);
   }
 
-  /** 스테이지 끝에 돌문 3개를 세우고, 문 꼭대기 돌에 보상 그림을 박아 넣는다. */
+  /** 스테이지 끝에 돌문 하나를 세우고, 문 꼭대기 돌에 들어갈 방의 그림을 박아 넣는다. */
   private placeRoomDoors(knight: Phaser.GameObjects.GameObject) {
-    this.stage.exits.forEach((exit, i) => {
-      const kind = ROOM_ORDER[i];
+    // 스테이지 끝에는 문이 하나: 어떤 방으로 이어지는지는 무작위
+    const kind = Phaser.Utils.Array.GetRandom(ROOM_ORDER);
+    [this.stage.exits[1]].forEach((exit) => {
       const door = this.add.image(exit.x, exit.y, 'door').setOrigin(0.5, 1).setScale(6);
       const top = door.y - door.displayHeight;
       const icon = this.add.image(exit.x, top + 24, ROOM_ICONS[kind]);
@@ -149,7 +153,7 @@ export class GameScene extends Phaser.Scene {
     this.clearing = true;
     this.physics.pause();
     this.cameras.main.fadeOut(500, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('room', { kind, level: this.level }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('room', { kind, level: this.level, mob: this.mainKind }));
   }
 
   private respawn() {

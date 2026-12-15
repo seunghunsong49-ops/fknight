@@ -1,26 +1,31 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from '../essence';
+import { KINDS, Monsters } from '../monsters';
 import { Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { ROOM_NAMES, RoomKind, addKill, applyDrop, dropIcon, dropName, getRun, newRun, rollDrop, swordDamage, updateRun } from '../run';
+import { ROOM_NAMES, RoomKind, addKill, applyDrop, dropIcon, dropName, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
 const FLOOR_TOP = WORLD_BOTTOM - TILE * 3;
 const PILE_HITS = 4;
 
-type Boss = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody & { hp?: number; maxHp?: number; hitUntil?: number };
+type Boss = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
 
 /**
  * 스테이지 사이의 방. 배경은 스테이지와 같은 하늘과 풀밭.
  * - 골드 방: 금화 무더기를 기본 공격으로 때리면 금화가 튀어나온다.
- * - 검 방, 전리품 방: 보스를 쓰러뜨려야 보상이 나타나고 출구가 열린다.
+ * - 검 방: 해골 기사 보스. 전리품 방: 이 스테이지 대표 몬스터의 강화판 보스.
+ *   보스를 쓰러뜨려야 보상이 나타나고 출구가 열린다.
  */
 export class RoomScene extends Phaser.Scene {
   private player!: Player;
   private essence!: EssenceDrops;
   private kind: RoomKind = 'gold';
   private level = 1;
+  /** 스테이지 대표 몬스터(KINDS 번호) */
+  private mob = 0;
+  private monsters!: Monsters;
   private leaving = false;
   private width = 1280;
   private ground!: Phaser.GameObjects.Rectangle;
@@ -36,9 +41,10 @@ export class RoomScene extends Phaser.Scene {
     super('room');
   }
 
-  init(data: { kind: RoomKind; level: number }) {
+  init(data: { kind: RoomKind; level: number; mob?: number }) {
     this.kind = data.kind;
     this.level = data.level;
+    this.mob = data.mob ?? 0;
     this.leaving = false;
     this.piles = [];
     this.boss = undefined;
@@ -69,6 +75,8 @@ export class RoomScene extends Phaser.Scene {
     const knight = this.player.sprite;
     this.physics.add.collider(knight, this.ground);
     this.essence = new EssenceDrops(this, this.ground, this.player);
+    this.monsters = new Monsters(this, this.ground, this.player, this.essence, this.level, () => this.checkDeath(), this.mob);
+    this.monsters.onBossKilled = (m) => this.defeatBoss(m);
     this.physics.add.overlap(knight, doorway, () => this.tryLeave());
     this.physics.world.setBounds(0, -2000, width, WORLD_BOTTOM + 2400);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -101,36 +109,42 @@ export class RoomScene extends Phaser.Scene {
   }
 
   private spawnBoss() {
-    const boss = this.physics.add.sprite(this.width * 0.62, FLOOR_TOP - 120, 'boss-a').setScale(6).setDepth(4) as Boss;
-    boss.body.setSize(10, 20).setOffset(3, 0);
+    const x = this.width * 0.62;
+    const range: [number, number] = [80, this.width - 80];
+    let boss: Boss;
+    if (this.kind === 'sword') {
+      // 검 방: 녹슨 갑옷의 해골 기사
+      boss = this.monsters.spawnBoss(1, x, FLOOR_TOP, ...range, {
+        name: '해골 기사',
+        scale: 6,
+        hp: 12 + this.level * 6,
+        stunMs: 300,
+        speedMul: 1 + this.level * 0.08,
+        sizeMul: 1.5,
+      });
+    } else {
+      // 전리품 방: 이 스테이지 대표 몬스터의 강화판(크고 붉고 단단하다)
+      const base = KINDS[this.mob];
+      boss = this.monsters.spawnBoss(this.mob, x, FLOOR_TOP, ...range, {
+        name: `강화 ${base.name}`,
+        scale: base.scale * 1.7,
+        hp: base.hp(this.level) * 4,
+        tint: 0xff9c8a,
+        stunMs: 350,
+        speedMul: 1.25,
+        sizeMul: 1.6,
+      });
+    }
     boss.setFlipX(true);
-    boss.maxHp = boss.hp = 12 + this.level * 6;
-    boss.play('boss-walk');
-    this.physics.add.collider(boss, this.ground);
-    this.physics.add.overlap(this.player.sprite, boss, () => {
-      if (this.player.hurt(boss.x)) this.checkDeath();
-    });
     this.boss = boss;
     this.bossBar = this.add.graphics().setDepth(7);
-
     this.bossName = this.add
-      .text(boss.x, FLOOR_TOP - 300, '해골 기사', { fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
+      .text(boss.x, FLOOR_TOP - 300, (boss.getData('kind') as { name: string }).name, { fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setShadow(2, 2, '#000000', 0);
-    // 일정 간격으로 기사에게 뛰어든다
-    this.time.addEvent({
-      delay: 2200,
-      loop: true,
-      callback: () => {
-        if (!this.boss?.active || !this.boss.body.blocked.down) return;
-        this.boss.body.setVelocityY(-560);
-      },
-    });
   }
 
   private handleAttack(hitbox: Phaser.Geom.Rectangle, hitSet?: Set<object>) {
-    const run = getRun(this.registry);
-
     for (const pile of this.piles) {
       if (pile.hits <= 0 || hitSet?.has(pile) || !Phaser.Geom.Intersects.RectangleToRectangle(hitbox, pile.image.getBounds())) continue;
       hitSet?.add(pile);
@@ -145,18 +159,7 @@ export class RoomScene extends Phaser.Scene {
       }
     }
 
-    const boss = this.boss;
-    if (boss?.active && boss.hp! > 0 && !hitSet?.has(boss) && Phaser.Geom.Intersects.RectangleToRectangle(hitbox, boss.getBounds())) {
-      hitSet?.add(boss);
-      const damage = swordDamage(run);
-      boss.hp! -= damage;
-      boss.hitUntil = this.time.now + 250;
-      boss.setTint(0xff7070);
-      this.time.delayedCall(120, () => boss.active && boss.clearTint());
-      boss.body.setVelocity(this.player.facing * 260, -200);
-      this.floatText(boss.x, boss.y - 80, `-${damage}`, '#ffdddd');
-      if (boss.hp! <= 0) this.defeatBoss(boss);
-    }
+    this.monsters.hit(hitbox, hitSet);
   }
 
   private burstCoins(x: number, y: number, n: number) {
@@ -283,19 +286,15 @@ export class RoomScene extends Phaser.Scene {
     this.player.update();
     this.essence.update();
 
+    this.monsters.update();
     const boss = this.boss;
-    if (boss?.active && boss.body.enable) {
-      const dx = this.player.sprite.x - boss.x;
-      if (this.time.now > (boss.hitUntil ?? 0)) {
-        const speed = 70 + this.level * 12;
-        boss.body.setVelocityX(Math.abs(dx) < 10 ? 0 : Math.sign(dx) * speed);
-        boss.setFlipX(dx < 0);
-      }
+    if (boss?.active && !boss.getData('dead')) {
       const bar = this.bossBar!;
-      const w = 120;
+      const w = 140;
+      const top = boss.getBounds().top - 22;
       bar.clear();
-      bar.fillStyle(0x000000, 0.6).fillRect(boss.x - w / 2 - 2, boss.y - 76, w + 4, 12);
-      bar.fillStyle(0xd2412f).fillRect(boss.x - w / 2, boss.y - 74, (w * Math.max(0, boss.hp!)) / boss.maxHp!, 8);
+      bar.fillStyle(0x000000, 0.6).fillRect(boss.x - w / 2 - 2, top - 2, w + 4, 12);
+      bar.fillStyle(0xd2412f).fillRect(boss.x - w / 2, top, (w * Math.max(0, boss.getData('hp'))) / boss.getData('maxHp'), 8);
     }
   }
 }

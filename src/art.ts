@@ -163,15 +163,21 @@ export const KNIGHT_SIZE = 24;
 export const KNIGHT_OFFSET = { x: 4, y: 8 };
 
 /** 겹을 쌓아 문자 격자를 만들고, 새로 그린 부분에 외곽선을 두른다. */
-function composeKnight(tier: number, legs: string[]) {
+/** 검에 해당하는 겹: 검을 따로 휘두를 때는 몸 그림에서 뺀다. */
+const SWORD_LAYERS = new Set<Layer>([LONG_BLADE, GREAT_BLADE, GREAT_GUARD, LIGHT_BLADE]);
+/** 기본 몸통 그림에서 검이 있는 열(13열부터) */
+const BODY_SWORD_COL = 13;
+
+function composeKnight(tier: number, legs: string[], noSword = false) {
   const N = KNIGHT_SIZE;
   const grid: string[][] = Array.from({ length: N }, () => Array<string>(N).fill('.'));
   const place = ({ rows, x, y }: Layer) =>
     rows.forEach((row, dy) => [...row].forEach((ch, dx) => ch !== '.' && grid[y + dy]?.[x + dx] !== undefined && (grid[y + dy][x + dx] = ch)));
   const { back, front } = AWAKENINGS[tier];
   back.forEach(place);
-  place({ rows: [...BODY, ...legs], x: KNIGHT_OFFSET.x, y: KNIGHT_OFFSET.y });
-  front.forEach(place);
+  const body = noSword ? BODY.map((r) => r.slice(0, BODY_SWORD_COL).padEnd(r.length, '.')) : BODY;
+  place({ rows: [...body, ...legs], x: KNIGHT_OFFSET.x, y: KNIGHT_OFFSET.y });
+  front.filter((l) => !(noSword && SWORD_LAYERS.has(l))).forEach(place);
   // 외곽선: 비어 있는 칸 옆에 색칠된 칸이 있으면 검은 테두리
   const out = grid.map((r) => [...r]);
   for (let y = 0; y < N; y++)
@@ -200,12 +206,38 @@ function portraitCrop(full: string[]) {
   return full.slice(Math.max(0, top), 18).map((r) => r.slice(x0, x0 + size).padEnd(size, '.'));
 }
 
-export const knightKey = (pose: string, tier: number) => `knight-${pose}-${tier}`;
+export const knightKey = (pose: string, tier: number, noSword = false) => `knight-${pose}${noSword ? '-ns' : ''}-${tier}`;
+export const swordKey = (tier: number) => `knight-sword-${tier}`;
+/** 단계별 검 그림에서 손잡이(회전 중심)의 위치: 기사 그림 24x24 기준 좌표와 검 그림 안 좌표 */
+export const SWORD_GRIP: { gx: number; gy: number; ox: number; oy: number }[] = [];
+
+/** 검만 떼어 낸 그림: 검이 있는 그림과 없는 그림의 차이. */
+function extractSword(tier: number) {
+  const full = composeKnight(tier, LEGS.stand);
+  const bare = composeKnight(tier, LEGS.stand, true);
+  const pts: [number, number, string][] = [];
+  full.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && ch !== bare[y][x] && x >= 15 && pts.push([x, y, ch])));
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const grid = Array.from({ length: y1 - y0 + 1 }, () => Array<string>(x1 - x0 + 1).fill('.'));
+  for (const [x, y, ch] of pts) grid[y - y0][x - x0] = ch;
+  // 손잡이: 가장 아래쪽 H, 없으면 맨 아래 가운데
+  let grip = pts.filter((p) => p[2] === 'H').sort((a, b) => b[1] - a[1])[0];
+  if (!grip) grip = [Math.round((x0 + x1) / 2), y1, 'H'];
+  SWORD_GRIP[tier] = { gx: grip[0] + 0.5, gy: grip[1] + 0.5, ox: (grip[0] - x0 + 0.5) / (x1 - x0 + 1), oy: (grip[1] - y0 + 0.5) / (y1 - y0 + 1) };
+  return grid.map((r) => r.join(''));
+}
 export const portraitKey = (tier: number) => `portrait-${tier}`;
 
 export function createKnightTextures(scene: Phaser.Scene) {
   AWAKENINGS.forEach(({ colors }, tier) => {
-    for (const [name, legs] of Object.entries(LEGS)) paint(scene, knightKey(name, tier), composeKnight(tier, legs), colors);
+    for (const [name, legs] of Object.entries(LEGS)) {
+      paint(scene, knightKey(name, tier), composeKnight(tier, legs), colors);
+      // 공격할 때: 검을 뺀 몸 + 따로 휘두르는 검
+      paint(scene, knightKey(name, tier, true), composeKnight(tier, legs, true), colors);
+    }
+    paint(scene, swordKey(tier), extractSword(tier), colors);
     // 초상화: 게임 속 옆모습의 머리와 어깨 부분을 잘라 쓴다.
     paint(scene, portraitKey(tier), portraitCrop(composeKnight(tier, LEGS.stand)), colors);
     scene.anims.create({
@@ -454,6 +486,13 @@ export function createBossTextures(scene: Phaser.Scene) {
   paint(scene, 'boss-a', [...SKELETON_TOP, '....KLK..KLK....', '....KlK..KlK....', '....KLK..KLK....', '...KKLK..KLKK...', '...KKKK..KKKK...']);
   paint(scene, 'boss-b', [...SKELETON_TOP, '....KLK..KLK....', '...KlK....KlK...', '..KLK......KLK..', '.KKLK......KLKK.', '.KKKK......KKKK.']);
   scene.anims.create({ key: 'boss-walk', frames: [{ key: 'boss-a' }, { key: 'boss-b' }], frameRate: 5, repeat: -1 });
+  // 공격 준비: 검을 머리 위로 치켜든다 (내려치는 순간은 boss-a + 베기 효과)
+  paint(scene, 'boss-windup', [
+    '.....KKKKKK..K..', '....KLLLLLLK.KdK', '...KLLLLLLLlKKdK', '...KLKKLLKKlKKdK', '...KLKEKLKElKKdK',
+    '...KLLLKKLLlKYYY', '....KLlLLlLK.KHK', '....KKLKLKLK.KLK', '.....KKKKKK.KLK.', '...KKAAAAAAKLK..',
+    '..KLKAaAAaAKK...', '..KLKAAAAAAK....', '..KlKAaAAaAK....', '..KLKAAAAAAK....', '..KKKKKKKKKK....',
+    '....KLK..KLK....', '....KlK..KlK....', '....KLK..KLK....', '...KKLK..KLKK...', '...KKKK..KKKK...',
+  ]);
 }
 
 /** 하트(7x6): 체력 표시. */
@@ -583,6 +622,18 @@ export function createMonsterTextures(scene: Phaser.Scene) {
   paint(scene, 'ghost-knight', GHOST_KNIGHT, GHOST_COLORS);
   paint(scene, 'goblin-a', [...GOBLIN_TOP, '..KNK.KNK...', '..KKK.KKK...']);
   paint(scene, 'goblin-b', [...GOBLIN_TOP, '.KNK...KNK..', '.KKK...KKK..']);
+  // 공격 준비: 단검을 머리 위로 치켜든다
+  paint(scene, 'goblin-windup', [
+    '...KKKKK..K.', '..KNNNNNKKWK', '.KNNNNENKKWK', 'KNKNNNNNNKNK', '.KNNnKKnKKNK', '..KnNNNKKNK.',
+    '.KCCCCCKNK..', 'KNCcCCCKK...', 'KNKCCCcK....', '..KCCCCK....', '..KNK.KNK...', '..KKK.KKK...',
+  ]);
+  // 공격: 단검을 앞으로 찌른다
+  paint(scene, 'goblin-strike', [
+    '...KKKKK....', '..KNNNNNK...', '.KNNNNENKK..', 'KNKNNNNNNK..', '.KNNnKKnK...', '..KnNNNK....',
+    '.KCCCCCKKKK.', 'KNCcCCCNNWWW', 'KNKCCCcKKKK.', '..KCCCCK....', '.KNK...KNK..', '.KKK...KKK..',
+  ]);
+  // 기절 별
+  paint(scene, 'stun-star', ['..Y..', '.YOY.', 'YOOOY', '.YOY.', '..Y..']);
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
   paint(scene, 'essence', ['..KKK..', '.KMMMK.', 'KMWMMmK', 'KMMMMmK', 'KMMMmmK', '.KmmmK.', '..KKK..']);
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, knightKey } from './art';
+import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, SWORD_GRIP, knightKey, swordKey } from './art';
 import { touch } from './input';
 import { MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, getRun, updateRun } from './run';
 
@@ -40,6 +40,32 @@ export class Player {
 
   private tier = 0;
   private auraUntil = 0;
+  /** 휘두르는 검(공격하는 동안만 보인다) */
+  private sword!: Phaser.GameObjects.Image;
+  private swingStart = 0;
+  private swingDir = 1;
+  private static readonly SWING_MS = 220;
+  private static readonly SWING_HOLD_MS = 70;
+
+  private get swinging() {
+    return this.scene.time.now < this.swingStart + Player.SWING_MS + Player.SWING_HOLD_MS;
+  }
+
+  /** 검을 손잡이에 맞춰 놓고, 휘두르는 진행도에 따라 돌린다. 위로 들었다가 앞으로 내려친다. */
+  private placeSword() {
+    const show = this.swinging && !this.dead;
+    this.sword.setVisible(show);
+    if (!show) return;
+    const grip = SWORD_GRIP[this.tier];
+    const s = this.sprite.scaleX;
+    const dir = this.swingDir;
+    const half = KNIGHT_SIZE / 2;
+    this.sword.setPosition(this.sprite.x + (grip.gx - half) * s * dir, this.sprite.y + (grip.gy - half) * s);
+    const t = Math.min(1, (this.scene.time.now - this.swingStart) / Player.SWING_MS);
+    const eased = 1 - (1 - t) ** 3;
+    const angle = -80 + 180 * eased;
+    this.sword.setFlipX(dir < 0).setAngle(angle * dir);
+  }
   private auraFx: Phaser.GameObjects.GameObject[] = [];
   private auraTimer?: Phaser.Time.TimerEvent;
 
@@ -151,6 +177,9 @@ export class Player {
   refreshLook() {
     this.tier = getRun(this.scene.registry).awaken;
     this.sprite.setTexture(knightKey('stand', this.tier));
+    if (!this.sword) this.sword = this.scene.add.image(0, 0, swordKey(this.tier)).setDepth(6).setVisible(false);
+    const grip = SWORD_GRIP[this.tier];
+    this.sword.setTexture(swordKey(this.tier)).setOrigin(grip.ox, grip.oy);
     // 커져도 발 위치(충돌 상자 아래쪽)는 그대로 두도록 위로 올린다.
     const oldScale = this.sprite.scaleX;
     const newScale = KNIGHT_SCALES[this.tier] ?? KNIGHT_SCALE;
@@ -159,6 +188,7 @@ export class Player {
       this.sprite.y += (KNIGHT_SIZE / 2) * (oldScale - newScale);
       this.sprite.body?.updateFromGameObject();
     }
+    this.sword.setScale(this.sprite.scaleX);
   }
 
   /** 각성 연출: 번쩍이며 외형이 바뀌고 이름이 뜬다. */
@@ -243,10 +273,16 @@ export class Player {
 
     const dir = this.facing;
     const { x, y } = this.center;
-    const slash = this.scene.add.image(x + dir * 52, y - 4, 'slash').setScale(this.sprite.scaleX).setFlipX(dir < 0).setDepth(6);
-    this.scene.tweens.add({ targets: slash, alpha: 0, x: slash.x + dir * 16, duration: 160, onComplete: () => slash.destroy() });
-    // 칼을 내지르는 느낌으로 살짝 앞으로
-    this.scene.tweens.add({ targets: this.sprite, angle: dir * 12, duration: 60, yoyo: true });
+    // 검을 위로 들었다가 앞으로 내려친다. 검이 앞을 지날 때 베기 궤적이 남는다.
+    this.swingStart = now;
+    this.swingDir = dir;
+    this.placeSword();
+    this.scene.time.delayedCall(70, () => {
+      const c = this.center;
+      const slash = this.scene.add.image(c.x + dir * 52, c.y - 4, 'slash').setScale(this.sprite.scaleX).setFlipX(dir < 0).setDepth(5).setAlpha(0.8);
+      this.scene.tweens.add({ targets: slash, alpha: 0, x: slash.x + dir * 16, duration: 160, onComplete: () => slash.destroy() });
+    });
+    this.scene.tweens.add({ targets: this.sprite, angle: dir * 6, duration: 80, yoyo: true });
 
     const hitSet = new Set<object>();
     const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x + 10 : x - 100, y - 50, 90, 90);
@@ -285,6 +321,7 @@ export class Player {
   /** 쓰러지는 연출 후 콜백. */
   die(then: () => void) {
     this.dead = true;
+    this.sword.setVisible(false);
     this.sprite.body.setVelocity(0, -300);
     this.sprite.setTint(0xff4040);
     this.scene.tweens.add({ targets: this.sprite, angle: this.facing * -90, duration: 400 });
@@ -318,18 +355,21 @@ export class Player {
       if (left === right) body.setVelocityX(0);
       else {
         body.setVelocityX(left ? -SPEED : SPEED);
-        knight.setFlipX(left);
+        // 휘두르는 동안에는 방향을 바꾸지 않는다
+        if (!this.swinging) knight.setFlipX(left);
       }
       if (jump && onGround) body.setVelocityY(JUMP_VELOCITY);
     }
 
+    const swinging = this.swinging;
     if (!onGround) {
       knight.anims.stop();
-      knight.setTexture(knightKey('jump', this.tier));
-    } else if (body.velocity.x !== 0) knight.anims.play(`knight-walk-${this.tier}`, true);
+      knight.setTexture(knightKey('jump', this.tier, swinging));
+    } else if (body.velocity.x !== 0 && !swinging) knight.anims.play(`knight-walk-${this.tier}`, true);
     else {
       knight.anims.stop();
-      knight.setTexture(knightKey('stand', this.tier));
+      knight.setTexture(knightKey(body.velocity.x !== 0 ? 'walk' : 'stand', this.tier, swinging));
     }
+    this.placeSword();
   }
 }

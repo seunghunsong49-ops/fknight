@@ -3,27 +3,105 @@ import { EssenceDrops } from './essence';
 import { Player } from './player';
 import { addKill, getRun, swordDamage } from './run';
 
-interface Kind {
+/** 몬스터 종류: 그림, 능력치, 공격 방식. */
+export interface Kind {
   name: string;
-  texture: string;
-  anim: string;
+  walkAnim: string;
+  stand: string;
+  windup: string;
+  strike: string;
   scale: number;
   body: [number, number, number, number];
   hp: (level: number) => number;
+  /** 돌아다닐 때 속도 */
   speed: number;
+  /** 기사를 쫓을 때 속도 */
+  chaseSpeed: number;
+  /** 기사를 알아차리는 거리(px) */
+  sight: number;
+  /** 이 거리 안이면 공격을 시작한다(px) */
+  reach: number;
+  /** 공격 준비 시간: 이 동안 피하거나 먼저 때려 끊을 수 있다 */
+  windupMs: number;
+  /** 공격 후 다시 공격하기까지 */
+  cooldownMs: number;
+  /** 공격할 때 앞으로 뛰어드는 속도 */
+  lunge: number;
+  /** 공격 판정 상자(몸 중심 앞쪽) */
+  attackBox: { w: number; h: number };
+  /** 맞았을 때 기절 시간 */
+  stunMs: number;
   essenceChance: number;
 }
 
-const KINDS: Kind[] = [
-  { name: '고블린', texture: 'goblin-a', anim: 'goblin-walk', scale: 5, body: [8, 12, 2, 0], hp: (l) => 5 + l * 2, speed: 95, essenceChance: 0.05 },
-  { name: '해골 병사', texture: 'boss-a', anim: 'boss-walk', scale: 3.6, body: [10, 20, 3, 0], hp: (l) => 9 + l * 3, speed: 60, essenceChance: 0.05 },
+export const KINDS: Kind[] = [
+  {
+    name: '고블린',
+    walkAnim: 'goblin-walk',
+    stand: 'goblin-a',
+    windup: 'goblin-windup',
+    strike: 'goblin-strike',
+    scale: 5,
+    body: [8, 12, 2, 0],
+    hp: (l) => 5 + l * 2,
+    speed: 70,
+    chaseSpeed: 150,
+    sight: 360,
+    reach: 85,
+    windupMs: 450,
+    cooldownMs: 900,
+    lunge: 260,
+    attackBox: { w: 80, h: 60 },
+    stunMs: 700,
+    essenceChance: 0.05,
+  },
+  {
+    name: '해골 병사',
+    walkAnim: 'boss-walk',
+    stand: 'boss-a',
+    windup: 'boss-windup',
+    strike: 'boss-a',
+    scale: 3.6,
+    body: [10, 20, 3, 0],
+    hp: (l) => 9 + l * 3,
+    speed: 50,
+    chaseSpeed: 110,
+    sight: 320,
+    reach: 95,
+    windupMs: 600,
+    cooldownMs: 1200,
+    lunge: 160,
+    attackBox: { w: 100, h: 90 },
+    stunMs: 600,
+    essenceChance: 0.05,
+  },
 ];
 
-type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+/** 보스로 쓸 때 덮어쓰는 값들 */
+export interface BossOptions {
+  name: string;
+  scale: number;
+  hp: number;
+  tint?: number;
+  /** 보스는 기절이 짧다 */
+  stunMs: number;
+  speedMul: number;
+  /** 공격 상자·사거리 배율 */
+  sizeMul: number;
+}
 
-/** 스테이지를 돌아다니는 일반 몬스터들. 닿으면 기사가 다치고, 쓰러지면 금화와 확률적으로 정수를 남긴다. */
+type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
+type State = 'patrol' | 'chase' | 'windup' | 'strike' | 'recover' | 'stun';
+
+/**
+ * 몬스터 무리. 평소에는 정해진 구간을 돌아다니다가 기사가 가까이 오면 쫓아온다.
+ * 사거리에 들어오면 무기를 치켜드는 준비 동작(깜빡임) 뒤에 공격하고, 그 공격에 맞아야만 다친다.
+ * 기사에게 맞으면 잠깐 기절해 멈추고, 준비 중이던 공격도 끊긴다.
+ */
 export class Monsters {
-  private group: Phaser.Physics.Arcade.Group;
+  readonly group: Phaser.Physics.Arcade.Group;
+  /** 보스가 쓰러졌을 때 (방에서 전리품을 떨어뜨린다) */
+  onBossKilled?: (m: Monster) => void;
 
   constructor(
     private scene: Phaser.Scene,
@@ -32,24 +110,58 @@ export class Monsters {
     private essence: EssenceDrops,
     private level: number,
     private onPlayerHurt: () => void,
+    /** 이 스테이지의 대표 몬스터(대부분 이 종류가 나온다) */
+    private mainKind = 0,
   ) {
     this.group = scene.physics.add.group();
     scene.physics.add.collider(this.group, ground);
-    scene.physics.add.overlap(player.sprite, this.group, (_p, m) => {
-      if ((m as Monster).getData('dead')) return;
-      if (player.hurt((m as Monster).x)) onPlayerHurt();
-    });
   }
 
-  /** minX~maxX 사이를 순찰하는 몬스터 하나를 세운다. */
-  spawn(x: number, groundY: number, minX: number, maxX: number) {
-    const kind = this.level < 2 && Math.random() < 0.7 ? KINDS[0] : Phaser.Utils.Array.GetRandom(KINDS);
-    const m = this.group.create(x, groundY - 80, kind.texture) as Monster;
+  /** minX~maxX 사이를 돌아다니는 몬스터 하나를 세운다. */
+  spawn(x: number, groundY: number, minX: number, maxX: number, kindIndex?: number) {
+    const index = kindIndex ?? (Math.random() < 0.7 ? this.mainKind : Phaser.Math.Between(0, KINDS.length - 1));
+    return this.create(KINDS[index], x, groundY, minX, maxX);
+  }
+
+  /** 방 보스: 종류의 그림과 공격 방식을 그대로 쓰되 크고 단단하다. */
+  spawnBoss(kindIndex: number, x: number, groundY: number, minX: number, maxX: number, opts: BossOptions) {
+    const base = KINDS[kindIndex];
+    const kind: Kind = {
+      ...base,
+      name: opts.name,
+      scale: opts.scale,
+      speed: base.speed * opts.speedMul,
+      chaseSpeed: base.chaseSpeed * opts.speedMul,
+      sight: 99999,
+      reach: base.reach * opts.sizeMul,
+      attackBox: { w: base.attackBox.w * opts.sizeMul, h: base.attackBox.h * opts.sizeMul },
+      stunMs: opts.stunMs,
+      essenceChance: 0,
+    };
+    const m = this.create(kind, x, groundY, minX, maxX);
+    m.setData({ hp: opts.hp, maxHp: opts.hp, boss: true, baseTint: opts.tint, state: 'chase' });
+    if (opts.tint) m.setTint(opts.tint);
+    return m;
+  }
+
+  private create(kind: Kind, x: number, groundY: number, minX: number, maxX: number) {
+    const m = this.group.create(x, groundY - 80, kind.stand) as Monster;
     m.setScale(kind.scale).setDepth(4);
     const [w, h, ox, oy] = kind.body;
     m.body.setSize(w, h).setOffset(ox, oy);
-    m.play(kind.anim);
-    m.setData({ kind, hp: kind.hp(this.level), maxHp: kind.hp(this.level), minX, maxX, dir: Math.random() < 0.5 ? -1 : 1, hitUntil: 0 });
+    m.play(kind.walkAnim);
+    m.setData({
+      kind,
+      hp: kind.hp(this.level),
+      maxHp: kind.hp(this.level),
+      minX,
+      maxX,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      state: 'patrol' as State,
+      until: 0,
+      nextAttack: 0,
+    });
+    return m;
   }
 
   /** 기사의 공격 판정. 맞은 몬스터가 있으면 true. */
@@ -63,21 +175,55 @@ export class Monsters {
       any = true;
       const damage = swordDamage(run);
       m.setData('hp', m.getData('hp') - damage);
-      m.setData('hitUntil', this.scene.time.now + 250);
       m.setTint(0xff7070);
-      this.scene.time.delayedCall(120, () => m.active && m.clearTint());
-      m.body.setVelocity(this.player.facing * 240, -220);
+      this.scene.time.delayedCall(120, () => m.active && !m.getData('dead') && this.restoreTint(m));
       this.floatText(m.x, m.y - 50, `-${damage}`);
-      if (m.getData('hp') <= 0) this.kill(m);
+      if (m.getData('hp') <= 0) {
+        this.kill(m);
+        continue;
+      }
+      this.stun(m);
     }
     return any;
+  }
+
+  /** 기절: 그 자리에서 멈추고(살짝 밀림) 머리 위에 별이 돈다. 준비 중이던 공격은 취소된다. */
+  private stun(m: Monster) {
+    const kind = m.getData('kind') as Kind;
+    const boss = m.getData('boss') === true;
+    m.setData({ state: 'stun', until: this.scene.time.now + kind.stunMs });
+    m.anims.stop();
+    m.setTexture(kind.stand);
+    m.body.setVelocity(this.player.facing * (boss ? 60 : 140), boss ? 0 : -120);
+    m.setAngle(0);
+    if (!m.getData('stars')) {
+      const stars = [0, 1, 2].map(() => this.scene.add.image(m.x, m.y, 'stun-star').setScale(3).setDepth(7));
+      m.setData('stars', stars);
+    }
+  }
+
+  private clearStars(m: Monster) {
+    (m.getData('stars') as Phaser.GameObjects.Image[] | undefined)?.forEach((s) => s.destroy());
+    m.setData('stars', undefined);
+  }
+
+  private restoreTint(m: Monster) {
+    const t = m.getData('baseTint') as number | undefined;
+    if (t) m.setTint(t);
+    else m.clearTint();
   }
 
   private kill(m: Monster) {
     const kind = m.getData('kind') as Kind;
     m.setData('dead', true);
+    this.clearStars(m);
     m.anims.stop();
     m.body.enable = false;
+    this.scene.tweens.killTweensOf(m);
+    if (m.getData('boss')) {
+      this.onBossKilled?.(m);
+      return;
+    }
     this.scene.tweens.add({ targets: m, alpha: 0, angle: 90, duration: 400, onComplete: () => m.destroy() });
     addKill(this.scene.registry, this.level);
     this.floatText(m.x, m.y - 80, `+${this.level} 골드`, '#ffe680');
@@ -89,21 +235,170 @@ export class Monsters {
     this.scene.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() });
   }
 
+  /** 기사를 처음 알아차렸을 때 머리 위에 '!' */
+  private alert(m: Monster) {
+    const t = this.scene.add
+      .text(m.x, m.getBounds().top - 14, '!', { fontSize: '26px', color: '#ffdd55', fontStyle: 'bold' })
+      .setOrigin(0.5, 1)
+      .setDepth(8)
+      .setShadow(2, 2, '#000', 0);
+    this.scene.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 350, duration: 300, onComplete: () => t.destroy() });
+  }
+
+  private walk(m: Monster, dir: number, speed: number) {
+    const kind = m.getData('kind') as Kind;
+    // 자기 땅 구간을 벗어나지 않는다(구덩이로 떨어지지 않게)
+    if ((dir < 0 && m.x <= m.getData('minX')) || (dir > 0 && m.x >= m.getData('maxX'))) {
+      m.body.setVelocityX(0);
+      m.anims.stop();
+      m.setTexture(kind.stand);
+      return false;
+    }
+    m.body.setVelocityX(dir * speed);
+    m.setFlipX(dir < 0);
+    m.play(kind.walkAnim, true);
+    return true;
+  }
+
+  /** 공격 준비: 무기를 치켜들고 붉게 깜빡인다. */
+  private startWindup(m: Monster, dir: number) {
+    const kind = m.getData('kind') as Kind;
+    m.setData({ state: 'windup', until: this.scene.time.now + kind.windupMs, attackDir: dir });
+    m.body.setVelocityX(0);
+    m.setFlipX(dir < 0);
+    m.anims.stop();
+    m.setTexture(kind.windup);
+    m.setAngle(-dir * 6);
+    const blink = this.scene.time.addEvent({
+      delay: 90,
+      repeat: Math.floor(kind.windupMs / 90),
+      callback: () => {
+        if (!m.active || m.getData('state') !== 'windup') return blink.remove();
+        const on = !m.getData('blink');
+        m.setData('blink', on);
+        if (on) m.setTint(0xff9a80);
+        else this.restoreTint(m);
+      },
+    });
+  }
+
+  /** 공격: 앞으로 뛰어들며 휘두른다. 이 순간 공격 상자에 닿은 기사만 다친다. */
+  private strike(m: Monster) {
+    const kind = m.getData('kind') as Kind;
+    const dir = m.getData('attackDir') as number;
+    this.restoreTint(m);
+    m.setData({ state: 'strike', until: this.scene.time.now + 220 });
+    m.setTexture(kind.strike);
+    m.setAngle(dir * 10);
+    m.body.setVelocityX(dir * kind.lunge);
+
+    const b = m.getBounds();
+    const cy = b.centerY;
+    const box = new Phaser.Geom.Rectangle(dir > 0 ? b.centerX : b.centerX - kind.attackBox.w, cy - kind.attackBox.h / 2, kind.attackBox.w, kind.attackBox.h);
+    const slash = this.scene.add
+      .image(dir > 0 ? b.right + 10 : b.left - 10, cy, 'slash')
+      .setScale((kind.attackBox.h / 18) * 0.9)
+      .setFlipX(dir < 0)
+      .setTint(0xff6a50)
+      .setDepth(6);
+    this.scene.tweens.add({ targets: slash, alpha: 0, x: slash.x + dir * 20, duration: 200, onComplete: () => slash.destroy() });
+
+    // 짧은 시간 동안 판정 (뛰어드는 동안 따라 움직인다)
+    let elapsed = 0;
+    const check = (_t: number, delta: number) => {
+      elapsed += delta;
+      if (!m.active || m.getData('dead') || m.getData('state') !== 'strike' || elapsed > 160) return this.scene.events.off('update', check);
+      box.x += (dir * kind.lunge * delta) / 1000;
+      const p = this.player.sprite.body;
+      if (Phaser.Geom.Intersects.RectangleToRectangle(box, new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
+        if (this.player.hurt(m.x)) this.onPlayerHurt();
+        this.scene.events.off('update', check);
+      }
+    };
+    this.scene.events.on('update', check);
+  }
+
   update() {
     const now = this.scene.time.now;
+    const knight = this.player.center;
     for (const m of this.group.getChildren() as Monster[]) {
       if (m.getData('dead')) continue;
       if (m.y > 1100) {
+        this.clearStars(m);
         m.destroy();
         continue;
       }
-      if (now < m.getData('hitUntil')) continue;
-      let dir = m.getData('dir') as number;
-      if (m.x < m.getData('minX')) dir = 1;
-      if (m.x > m.getData('maxX')) dir = -1;
-      m.setData('dir', dir);
-      m.body.setVelocityX(dir * (m.getData('kind') as Kind).speed);
-      m.setFlipX(dir < 0);
+      const kind = m.getData('kind') as Kind;
+      const state = m.getData('state') as State;
+      const dx = knight.x - m.x;
+      const dy = Math.abs(knight.y - m.body.center.y);
+      const dir = Math.sign(dx) || 1;
+      const sees = !this.player.isDead && Math.abs(dx) < kind.sight && dy < 160;
+
+      // 기절 별
+      const stars = m.getData('stars') as Phaser.GameObjects.Image[] | undefined;
+      if (stars) {
+        const top = m.getBounds().top - 12;
+        stars.forEach((s, i) => {
+          const a = now / 180 + (i * Math.PI * 2) / 3;
+          s.setPosition(m.x + Math.cos(a) * 22, top + Math.sin(a) * 6).setDepth(Math.sin(a) > 0 ? 7 : 3);
+        });
+      }
+
+      switch (state) {
+        case 'stun':
+          if (m.body.blocked.down) m.body.setVelocityX(m.body.velocity.x * 0.85);
+          if (now >= m.getData('until')) {
+            this.clearStars(m);
+            m.setData({ state: 'chase', nextAttack: Math.max(m.getData('nextAttack'), now + 250) });
+          }
+          break;
+        case 'windup':
+          if (now >= m.getData('until')) this.strike(m);
+          break;
+        case 'strike':
+          if (now >= m.getData('until')) {
+            m.body.setVelocityX(0);
+            m.setAngle(0);
+            m.setTexture(kind.stand);
+            m.setData({ state: 'recover', until: now + 350, nextAttack: now + kind.cooldownMs });
+          }
+          break;
+        case 'recover':
+          if (now >= m.getData('until')) m.setData('state', 'chase');
+          break;
+        case 'patrol': {
+          if (sees) {
+            m.setData('state', 'chase');
+            this.alert(m);
+            break;
+          }
+          let pdir = m.getData('dir') as number;
+          if (m.x <= m.getData('minX')) pdir = 1;
+          if (m.x >= m.getData('maxX')) pdir = -1;
+          m.setData('dir', pdir);
+          this.walk(m, pdir, kind.speed);
+          break;
+        }
+        case 'chase': {
+          if (!sees && !m.getData('boss') && Math.abs(dx) > kind.sight * 1.4) {
+            m.setData('state', 'patrol');
+            break;
+          }
+          if (Math.abs(dx) < kind.reach && dy < 110 && now >= m.getData('nextAttack')) {
+            this.startWindup(m, dir);
+            break;
+          }
+          if (Math.abs(dx) < kind.reach * 0.6) {
+            // 너무 가까우면 멈춰서 기다린다
+            m.body.setVelocityX(0);
+            m.setFlipX(dir < 0);
+            m.anims.stop();
+            m.setTexture(kind.stand);
+          } else this.walk(m, dir, kind.chaseSpeed);
+          break;
+        }
+      }
     }
   }
 }
