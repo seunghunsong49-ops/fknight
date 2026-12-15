@@ -545,38 +545,6 @@ export function createSlashTexture(scene: Phaser.Scene) {
   ]);
 }
 
-const SKELETON_TOP = [
-  '.....KKKKKK.....',
-  '....KLLLLLLK....',
-  '...KLLLLLLLlK...',
-  '...KLKKLLKKlK...',
-  '...KLKEKLKElK...',
-  '...KLLLKKLLlK...',
-  '....KLlLLlLK....',
-  '....KKLKLKLK....',
-  '.....KKKKKK..K..',
-  '...KKAAAAAAKKdK.',
-  '..KLKAaAAaAKLdK.',
-  '..KLKAAAAAAKLdK.',
-  '..KlKAaAAaAKdK..',
-  '..KLKAAAAAAKKK..',
-  '..KKKKKKKKKKKH..',
-];
-
-/** 스테이지 보스: 녹슨 갑옷을 입은 해골 기사(16x20). */
-export function createBossTextures(scene: Phaser.Scene) {
-  paint(scene, 'boss-a', [...SKELETON_TOP, '....KLK..KLK....', '....KlK..KlK....', '....KLK..KLK....', '...KKLK..KLKK...', '...KKKK..KKKK...']);
-  paint(scene, 'boss-b', [...SKELETON_TOP, '....KLK..KLK....', '...KlK....KlK...', '..KLK......KLK..', '.KKLK......KLKK.', '.KKKK......KKKK.']);
-  scene.anims.create({ key: 'boss-walk', frames: [{ key: 'boss-a' }, { key: 'boss-b' }], frameRate: 5, repeat: -1 });
-  // 공격 준비: 검을 머리 위로 치켜든다 (내려치는 순간은 boss-a + 베기 효과)
-  paint(scene, 'boss-windup', [
-    '.....KKKKKK..K..', '....KLLLLLLK.KdK', '...KLLLLLLLlKKdK', '...KLKKLLKKlKKdK', '...KLKEKLKElKKdK',
-    '...KLLLKKLLlKYYY', '....KLlLLlLK.KHK', '....KKLKLKLK.KLK', '.....KKKKKK.KLK.', '...KKAAAAAAKLK..',
-    '..KLKAaAAaAKK...', '..KLKAAAAAAK....', '..KlKAaAAaAK....', '..KLKAAAAAAK....', '..KKKKKKKKKK....',
-    '....KLK..KLK....', '....KlK..KlK....', '....KLK..KLK....', '...KKLK..KLKK...', '...KKKK..KKKK...',
-  ]);
-}
-
 /** 하트(7x6): 체력 표시. */
 export function createHeartTextures(scene: Phaser.Scene) {
   paint(scene, 'heart', ['.KK.KK.', 'KRRKRRK', 'KRRRRRK', '.KRRRK.', '..KRK..', '...K...']);
@@ -825,6 +793,7 @@ export function createMonsterTextures(scene: Phaser.Scene) {
   paint(scene, 'stun-star', ['..Y..', '.YOY.', 'YOOOY', '.YOY.', '..Y..']);
   // 독침 벌 그림은 src/sprites의 PNG(BootScene에서 불러옴)
   scene.anims.create({ key: 'bee-fly', frames: [{ key: 'bee-a' }, { key: 'bee-b' }], frameRate: 8, repeat: -1 });
+  scene.anims.create({ key: 'skeleton-walk', frames: [{ key: 'skeleton-a' }, { key: 'skeleton-b' }], frameRate: 5, repeat: -1 });
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
   paint(scene, 'essence', ['..KKK..', '.KMMMK.', 'KMWMMmK', 'KMMMMmK', 'KMMMmmK', '.KmmmK.', '..KKK..']);
 }
