@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EssenceDrops } from './essence';
 import { AttackOpts, Player } from './player';
-import { addKill, getRun, swordDamage } from './run';
+import { addKill, effectsOf, getRun, swordDamage } from './run';
 
 /** 몬스터 종류: 그림, 능력치, 공격 방식. */
 export interface Kind {
@@ -230,8 +230,8 @@ export class Monsters {
     }
     this.scene.tweens.add({ targets: m, alpha: 0, angle: 90, duration: 400, onComplete: () => m.destroy() });
     addKill(this.scene.registry, this.level);
-    this.floatText(m.x, m.y - 80, `+${this.level} 골드`, '#ffe680');
-    if (Math.random() < kind.essenceChance) this.essence.spawn(m.x, m.y - 20);
+    this.floatText(m.x, m.y - 80, `+${Math.round(this.level * effectsOf(getRun(this.scene.registry)).gold)} 골드`, '#ffe680');
+    if (Math.random() < kind.essenceChance + (kind.essenceChance > 0 ? effectsOf(getRun(this.scene.registry)).essence : 0)) this.essence.spawn(m.x, m.y - 20);
   }
 
   private floatText(x: number, y: number, msg: string, color = '#ffdddd') {

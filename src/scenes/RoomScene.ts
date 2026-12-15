@@ -3,7 +3,7 @@ import { EssenceDrops } from '../essence';
 import { KINDS, Monsters } from '../monsters';
 import { AttackOpts, Player } from '../player';
 import { createKeyPrompt, floatText } from '../prompt';
-import { BROKEN_FAITH, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
+import { BROKEN_FAITH, effectsOf, ROOM_NAMES, RoomKind, GRADE_COLORS, GRADE_CSS, addKill, applyDrop, dropGrade, dropIcon, dropName, getRun, shopStock, newRun, rollDrop, updateRun } from '../run';
 import { TILE, WORLD_BOTTOM } from '../stage';
 
 const ART = 4;
@@ -301,7 +301,7 @@ export class RoomScene extends Phaser.Scene {
 
   private collectCoin(coin: Phaser.Physics.Arcade.Image) {
     if (!coin.active || this.time.now < coin.getData('readyAt')) return;
-    const value = this.level;
+    const value = Math.max(1, Math.round(this.level * effectsOf(getRun(this.registry)).gold));
     coin.destroy();
     updateRun(this.registry, (r) => ({ gold: r.gold + value }));
     this.floatText(this.player.sprite.x, this.player.sprite.y - 70, `+${value}`, '#ffe680', 16);

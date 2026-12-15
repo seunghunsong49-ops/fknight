@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AWAKENINGS, KNIGHT_OFFSET, KNIGHT_SCALE, KNIGHT_SCALES, KNIGHT_SIZE, SWORD_GRIP, knightKey, swordKey } from './art';
 import { touch } from './input';
-import { BOW, MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
+import { BOW, effectsOf, tryRevive, MAX_AWAKEN, SWORD_AURA_KILLS, skillsFor, SWORD_AURA_MS, getRun, updateRun } from './run';
 
 export const SPEED = 260;
 export const JUMP_VELOCITY = -620;
@@ -148,12 +148,12 @@ export class Player {
     if (this.dead || this.stunned || this.dashing) return;
     const body = this.sprite.body;
     if (body.blocked.down || body.touching.down) {
-      body.setVelocityY(JUMP_VELOCITY);
+      body.setVelocityY(JUMP_VELOCITY * this.fx.jump);
       return;
     }
     if (this.airJumps >= 1) return;
     this.airJumps++;
-    body.setVelocityY(DOUBLE_JUMP_VELOCITY);
+    body.setVelocityY(DOUBLE_JUMP_VELOCITY * this.fx.jump);
     // 발밑에 동그란 발판이 생겼다가 사라진다
     const disc = this.scene.add.image(this.sprite.x, body.bottom + 4, 'jump-disc').setScale(5).setDepth(4).setAlpha(0.95);
     this.scene.tweens.add({ targets: disc, scaleX: 8, scaleY: 4, alpha: 0, y: disc.y + 14, duration: 420, ease: 'Quad.easeOut', onComplete: () => disc.destroy() });
@@ -234,7 +234,7 @@ export class Player {
     const cds = { ...((this.scene.registry.get('skillCd') as Record<string, number> | undefined) ?? {}) };
     const left = (cds[key] ?? 0) - clock();
     if (left > 0) return this.hint(`${skill.name}: ${Math.ceil(left / 1000)}초 뒤에 쓸 수 있다`, '#bfc7d5');
-    cds[key] = clock() + skill.cooldown * 1000;
+    cds[key] = clock() + skill.cooldown * 1000 * this.fx.skillCd;
     this.scene.registry.set('skillCd', cds);
     const table: Record<string, () => void>[] = [
       { U: () => this.dashSlash(), I: () => this.raiseShield(), O: () => this.spinSlash() },
@@ -702,7 +702,8 @@ export class Player {
   attack() {
     const now = this.scene.time.now;
     if (this.dead || this.stunned || this.plunge || now < this.nextAttack) return;
-    this.nextAttack = now + ATTACK_COOLDOWN;
+    const fx = this.fx;
+    this.nextAttack = now + ATTACK_COOLDOWN * fx.attackCd;
 
     const dir = this.facing;
     // 저격수의 활: 휘두르지 않고 화살을 쏜다(관통)
@@ -730,9 +731,44 @@ export class Player {
 
     // 공격 범위 = 검이 휩쓰는 곳: 몸 앞쪽으로 칼끝까지, 위아래로는 칼날 길이만큼
     const x0 = this.sprite.x;
-    const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x0 : x0 - reach, this.sprite.y + gripY - blade, reach, blade * 1.6);
+    const wide = reach * fx.wideSwing;
+    const hitbox = new Phaser.Geom.Rectangle(dir > 0 ? x0 : x0 - wide, this.sprite.y + gripY - blade * fx.wideSwing, wide, blade * 1.6 * fx.wideSwing);
     this.onAttack?.(hitbox, new Set<object>());
     if (this.swordAuraActive) this.fireSwordWave(dir);
+    this.weaponSpecial(dir, x0 + dir * wide * 0.8, this.sprite.y + gripY);
+  }
+
+  /** 지금 가진 아이템과 무기의 능력. */
+  get fx() {
+    return effectsOf(getRun(this.scene.registry));
+  }
+
+  private swingCount = 0;
+
+  /** 무기 고유 능력: 폭발, 빛의 검기, 금빛 검기, 땅 가르기. */
+  private weaponSpecial(dir: number, tipX: number, tipY: number) {
+    const fx = this.fx;
+    const scene = this.scene;
+    this.swingCount++;
+    if (fx.bomb) {
+      scene.time.delayedCall(130, () => {
+        const boom = scene.add.circle(tipX, tipY, 30, 0xff9a3a, 0.9).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+        const core = scene.add.circle(tipX, tipY, 16, 0xfff1b0, 1).setDepth(7);
+        scene.tweens.add({ targets: [boom, core], scale: 3.2, alpha: 0, duration: 260, onComplete: () => (boom.destroy(), core.destroy()) });
+        scene.cameras.main.shake(90, 0.004);
+        this.onAttack?.(new Phaser.Geom.Rectangle(tipX - 90, tipY - 90, 180, 180), new Set<object>(), 0.8);
+      });
+    }
+    if (fx.etherWave || fx.faithWave) {
+      const { x, y } = this.center;
+      const wave = scene.add.image(x + dir * 40, y - 6, 'sword-wave').setScale(fx.faithWave ? 5 : 4).setFlipX(dir < 0).setTint(fx.faithWave ? 0xffe27a : 0xcfe8ff);
+      this.projectile({ obj: wave, vx: dir * 1000, life: 420, mult: fx.faithWave ? 0.8 : 0.5, trail: fx.faithWave ? 0xffe27a : 0x9fd8ff });
+    }
+    if (fx.quakeEvery && this.swingCount % fx.quakeEvery === 0) {
+      const ground = this.sprite.body.bottom;
+      const wave = scene.add.image(this.sprite.x + dir * 50, ground, 'shockwave').setOrigin(0.5, 1).setScale(3).setFlipX(dir < 0).setTint(0xffb3b3);
+      this.projectile({ obj: wave, vx: dir * 650, life: 600, mult: 1.2, grow: 1.2, trail: 0xff6b6b, shrink: 0.9 });
+    }
   }
 
   /** 한 대 맞는다. 무적 시간 중이면 무시하고 false. */
@@ -747,8 +783,23 @@ export class Player {
       this.sprite.body.setVelocityX((this.sprite.x < fromX ? -1 : 1) * 120);
       return false;
     }
+    // 흰색 코트: 확률로 피한다
+    if (Math.random() < this.fx.dodge) {
+      this.invulnerableUntil = now + 400;
+      this.hint('회피!', '#ffffff');
+      this.scene.tweens.add({ targets: this.sprite, alpha: 0.4, duration: 80, yoyo: true, repeat: 1 });
+      return false;
+    }
     this.invulnerableUntil = now + INVULNERABLE_MS;
     updateRun(this.scene.registry, (r) => ({ hp: Math.max(0, r.hp - 1) }));
+    // 세계수의 정수: 쓰러지는 순간 한 번 되살아난다
+    if (tryRevive(this.scene.registry)) {
+      this.invulnerableUntil = now + 2000;
+      this.hint('세계수의 정수가 생명을 되돌렸다!', '#7dff7a');
+      this.scene.cameras.main.flash(500, 120, 255, 120);
+      const ring = this.scene.add.circle(this.sprite.x, this.sprite.y, 30, 0x7dff7a, 0.6).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+      this.scene.tweens.add({ targets: ring, scale: 6, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+    }
 
     if (!noKnockback) {
       const away = this.sprite.x < fromX ? -1 : 1;
@@ -841,7 +892,7 @@ export class Player {
       // 기절 중: 밀려난 뒤 그 자리에 멈춘다
       if (now >= this.knockedUntil && onGround) body.setVelocityX(0);
     } else if (now >= this.knockedUntil) {
-      const speed = this.blocking ? SPEED * 0.45 : SPEED;
+      const speed = (this.blocking ? SPEED * 0.45 : SPEED) * this.fx.speed;
       if (left === right) body.setVelocityX(0);
       else {
         body.setVelocityX(left ? -speed : speed);
@@ -849,6 +900,9 @@ export class Player {
         if (!this.swinging && !this.blocking) knight.setFlipX(left);
       }
     }
+
+    // 무중력 코트: 떨어질 때 천천히
+    body.setGravityY(this.fx.floaty && body.velocity.y > 0 ? -650 : 0);
 
     if (this.stunStars.length) {
       if (!this.stunned) {

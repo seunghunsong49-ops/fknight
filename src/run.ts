@@ -128,15 +128,15 @@ export const SWORD_ICONS: Record<string, string> = {
 /** TAB 창에 보이는 설명. 효과는 성장 단계에서 붙인다. */
 export const ITEM_DESC: Record<string, string> = {
   '체력 물약': '붉은 약초를 달인 물약. 줍는 즉시 마셔서 체력이 2칸 찬다. 가방 칸을 쓰지 않는다.',
-  '신념의 목걸이': '소박한 은 목걸이. 별 힘은 없어 보이지만, 어딘가의 부러진 검과 이어져 있다는 이야기가 있다.',
-  '부드러운 신발': '발소리가 나지 않는 부드러운 신발. 조금 더 빨리 움직인다.',
-  '기초 마법서': '견습 마법사의 첫 교본. 스킬 재사용 시간이 조금 줄어든다.',
-  '흰색 코트': '눈처럼 흰 코트. 받는 피해를 조금 줄인다.',
-  '긍지의 갑옷': '기사단의 긍지가 새겨진 갑옷. 최대 체력이 늘어난다.',
-  '무중력 코트': '입으면 몸이 가벼워지는 코트. 더 높이 뛰고 천천히 떨어진다.',
-  '왕의 왕관': '옛 왕의 왕관. 골드를 훨씬 많이 얻는다.',
-  '세계수의 정수': '세계수의 생명이 깃든 정수. 쓰러져도 한 번 되살아난다.',
-  '초대용사의 건틀릿': '처음으로 마왕에 맞선 용사가 끼던 건틀릿. 모든 공격이 강해진다.',
+  '신념의 목걸이': '소박한 은 목걸이. 어딘가의 부러진 검과 이어져 있다는 이야기가 있다.',
+  '부드러운 신발': '발소리가 나지 않는 부드러운 신발.',
+  '기초 마법서': '견습 마법사의 첫 교본. 기술을 다루는 요령이 적혀 있다.',
+  '흰색 코트': '눈처럼 흰 코트. 펄럭이는 자락이 적의 눈을 속인다.',
+  '긍지의 갑옷': '기사단의 긍지가 새겨진 갑옷.',
+  '무중력 코트': '입으면 몸이 깃털처럼 가벼워지는 코트.',
+  '왕의 왕관': '옛 왕의 왕관. 재물과 운이 따라온다.',
+  '세계수의 정수': '세계수의 생명이 깃든 정수.',
+  '초대용사의 건틀릿': '처음으로 마왕에 맞선 용사가 끼던 건틀릿.',
   '부러진 신념': '부러진 칼. 버리지 못해 가방에 넣어 두었다. 신념의 목걸이와 함께 있으면 다시 이어진다.',
 };
 
@@ -187,11 +187,90 @@ export const skillsFor = (tier: number) => SKILL_SETS[tier] ?? SKILL_SETS[0];
 /** 예전 이름: 견습 기사의 스킬 */
 export const SKILLS = SKILL_SETS[0];
 
+/** 가진 아이템과 든 무기가 주는 능력. 등급이 높을수록 여러 개가 붙거나 세다. */
+export interface Effects {
+  maxHp: number;
+  speed: number;
+  skillCd: number;
+  dodge: number;
+  jump: number;
+  floaty: boolean;
+  gold: number;
+  essence: number;
+  damage: number;
+  attackCd: number;
+  revive: boolean;
+  /** 무기 고유 능력 */
+  bomb: boolean;
+  etherWave: boolean;
+  quakeEvery: number;
+  faithWave: boolean;
+  wideSwing: number;
+}
+
+export const ITEM_EFFECT_TEXT: Record<string, string> = {
+  '신념의 목걸이': '최대 체력 +1',
+  '부드러운 신발': '이동 속도 +12%',
+  '기초 마법서': '스킬 재사용 시간 -15%',
+  '흰색 코트': '공격을 20% 확률로 피함 · 최대 체력 +1',
+  '긍지의 갑옷': '최대 체력 +2 · 피해 +10%',
+  '무중력 코트': '점프 +18% · 천천히 떨어짐 · 이동 속도 +8%',
+  '왕의 왕관': '골드 1.5배 · 정수 확률 +3%p · 피해 +10%',
+  '세계수의 정수': '쓰러지면 한 번 체력을 가득 채워 되살아남(쓰면 사라짐) · 최대 체력 +2 · 스킬 재사용 -10%',
+  '초대용사의 건틀릿': '피해 +30% · 공격 속도 +25% · 최대 체력 +1 · 이동 속도 +10%',
+  '부러진 신념': '조합 재료(효과 없음)',
+};
+
+export const SWORD_EFFECT_TEXT: Record<string, string> = {
+  '나무 검': '',
+  '부러진 신념': '신념의 목걸이와 합쳐진다',
+  '비명의 단도': '공격 속도 +45%',
+  '비격진천뢰': '벤 자리에서 폭발이 일어나 주변 적에게도 피해',
+  '저격수의 활': '관통하는 화살을 쏨 · 공격 속도 +15%',
+  '에테르': '휘두를 때마다 빛의 검기가 날아감 · 이동 속도 +10%',
+  '파천검도': '베는 범위 1.4배 · 3번째 공격마다 땅을 갈라 파동',
+  '부러지지 않은 신념': '휘두를 때마다 금빛 검기 · 최대 체력 +2 · 피해 +15% · 공격 속도 +20%',
+};
+
+export function effectsOf(run: RunState): Effects {
+  const e: Effects = { maxHp: 0, speed: 1, skillCd: 1, dodge: 0, jump: 1, floaty: false, gold: 1, essence: 0, damage: 1, attackCd: 1, revive: false, bomb: false, etherWave: false, quakeEvery: 0, faithWave: false, wideSwing: 1 };
+  for (const name of run.items) {
+    switch (name) {
+      case '신념의 목걸이': e.maxHp += 1; break;
+      case '부드러운 신발': e.speed *= 1.12; break;
+      case '기초 마법서': e.skillCd *= 0.85; break;
+      case '흰색 코트': e.dodge = 1 - (1 - e.dodge) * 0.8; e.maxHp += 1; break;
+      case '긍지의 갑옷': e.maxHp += 2; e.damage *= 1.1; break;
+      case '무중력 코트': e.jump *= 1.18; e.floaty = true; e.speed *= 1.08; break;
+      case '왕의 왕관': e.gold *= 1.5; e.essence += 0.03; e.damage *= 1.1; break;
+      case '세계수의 정수': e.revive = true; e.maxHp += 2; e.skillCd *= 0.9; break;
+      case '초대용사의 건틀릿': e.damage *= 1.3; e.attackCd /= 1.25; e.maxHp += 1; e.speed *= 1.1; break;
+    }
+  }
+  switch (run.sword.name) {
+    case '비명의 단도': e.attackCd /= 1.45; break;
+    case '비격진천뢰': e.bomb = true; break;
+    case '저격수의 활': e.attackCd /= 1.15; break;
+    case '에테르': e.etherWave = true; e.speed *= 1.1; break;
+    case '파천검도': e.wideSwing = 1.4; e.quakeEvery = 3; break;
+    case '부러지지 않은 신념': e.faithWave = true; e.maxHp += 2; e.damage *= 1.15; e.attackCd /= 1.2; break;
+  }
+  return e;
+}
+
+/** 아이템·무기가 바뀐 뒤 최대 체력 보너스 차이를 반영한다. */
+function syncHpBonus(before: RunState, after: RunState) {
+  const diff = effectsOf(after).maxHp - effectsOf(before).maxHp;
+  if (!diff) return;
+  after.maxHp = Math.max(1, after.maxHp + diff);
+  after.hp = Phaser.Math.Clamp(after.hp + Math.max(0, diff), 1, after.maxHp);
+}
+
 /** 실제로 보스에게 들어가는 한 방 피해. */
 /** 각성 단계별 피해 배율과 단계마다 늘어나는 최대 체력 */
 export const AWAKEN_DAMAGE = [1, 1.3, 1.7, 2.2];
 export const AWAKEN_HP = 2;
-export const swordDamage = (run: RunState) => Math.round((run.sword.atk * 2 + 1) * (AWAKEN_DAMAGE[run.awaken] ?? 1));
+export const swordDamage = (run: RunState) => Math.round((run.sword.atk * 2 + 1) * (AWAKEN_DAMAGE[run.awaken] ?? 1) * effectsOf(run).damage);
 
 export type Drop = { type: 'sword'; sword: Sword } | { type: 'item'; name: string };
 
@@ -277,7 +356,8 @@ const COMBO_MESSAGE = '부러진 신념과 신념의 목걸이가 공명한다�
 
 /** 주운 물건을 런 상태에 반영하고, 화면에 띄울 문구를 돌려준다. combo면 부러지지 않은 신념이 만들어졌다. */
 export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: boolean; message: string; combo?: boolean } {
-  const run = { ...getRun(registry) };
+  const before = getRun(registry);
+  const run = { ...before };
   run.obtained = [...(run.obtained ?? [])];
   let message: string;
   if (drop.type === 'sword') {
@@ -287,6 +367,7 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
       run.items = run.items.filter((n) => n !== FAITH_NECKLACE);
       run.sword = UNBROKEN_FAITH;
       run.obtained.push(UNBROKEN_FAITH.name);
+      syncHpBonus(before, run);
       registry.set('run', run);
       return { ok: true, message: COMBO_MESSAGE, combo: true };
     }
@@ -314,12 +395,25 @@ export function applyDrop(registry: Phaser.Data.DataManager, drop: Drop): { ok: 
     run.obtained.push(drop.name);
     message = `${drop.name} 획득! (${run.items.length}/${BAG_SIZE})`;
     if (tryFaithCombo(run)) {
+      syncHpBonus(before, run);
       registry.set('run', run);
       return { ok: true, message: COMBO_MESSAGE, combo: true };
     }
   }
-  registry.set('run', run);
+  syncHpBonus(before, run);
+      registry.set('run', run);
   return { ok: true, message };
+}
+
+/** 세계수의 정수: 쓰러질 때 한 번, 정수를 써서 체력을 가득 채워 되살아난다. */
+export function tryRevive(registry: Phaser.Data.DataManager): boolean {
+  const before = getRun(registry);
+  if (before.hp > 0 || !before.items.includes('세계수의 정수')) return false;
+  const run = { ...before, items: before.items.filter((n) => n !== '세계수의 정수') };
+  syncHpBonus(before, run);
+  run.hp = run.maxHp;
+  registry.set('run', run);
+  return true;
 }
 
 /** 런 상태 일부를 바꿔서 저장한다(UI가 바로 갱신됨). */
@@ -334,7 +428,7 @@ export const SWORD_AURA_MS = 5000;
 
 /** 적 하나를 쓰러뜨렸다(검기 게이지 +1, 최대 SWORD_AURA_KILLS). */
 export function addKill(registry: Phaser.Data.DataManager, gold = 0) {
-  updateRun(registry, (r) => ({ gold: r.gold + gold, kills: Math.min(SWORD_AURA_KILLS, (r.kills ?? 0) + 1) }));
+  updateRun(registry, (r) => ({ gold: r.gold + Math.round(gold * effectsOf(r).gold), kills: Math.min(SWORD_AURA_KILLS, (r.kills ?? 0) + 1) }));
 }
 
 /** 각성 단계마다 의문의 기사에게 바쳐야 하는 정수 수(1단계 30개, 2단계 100개, 3단계 400개). */

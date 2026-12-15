@@ -3,7 +3,7 @@ import { buildTestPanel } from '../testPanel';
 import { touch } from '../input';
 import { AWAKENINGS, portraitKey } from '../art';
 import { ATTACK_COOLDOWN, INVULNERABLE_MS, SPEED } from '../player';
-import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, ALL_SWORDS, SWORD_DESC, SWORD_ICONS, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
+import { BAG_SIZE, ESSENCE_FOR_AWAKEN, MAX_AWAKEN, SWORD_AURA_KILLS, SWORD_AURA_MS, ITEM_DESC, ITEM_ICONS, SKILLS, skillsFor, ALL_SWORDS, SWORD_DESC, SWORD_ICONS, ITEM_EFFECT_TEXT, SWORD_EFFECT_TEXT, effectsOf, AWAKEN_DAMAGE, AWAKEN_HP, GRADE_COLORS, GRADE_CSS, gradeOf, getRun, swordDamage } from '../run';
 
 const GOLD = 0xe8b642;
 const PANEL = 0x15131a;
@@ -351,8 +351,9 @@ export class UIScene extends Phaser.Scene {
     const info: [string, string][] = [
       ['검 공격력', `${run.sword.atk}`],
       ['한 방 피해', `${swordDamage(run)}`],
-      ['공격 속도', `${(ATTACK_COOLDOWN / 1000).toFixed(2)}초에 1번`],
+      ['공격 속도', `${((ATTACK_COOLDOWN * effectsOf(run).attackCd) / 1000).toFixed(2)}초에 1번`],
       ['사거리', '검 길이만큼 (각성해 검이 커지면 늘어난다)'],
+      ['능력', SWORD_EFFECT_TEXT[run.sword.name] || '없음'],
     ];
     info.forEach(([k, v], i) => {
       this.txt(c, x, top + 74 + i * 26, k, '#ffe680', 15, 0, true);
@@ -462,7 +463,7 @@ export class UIScene extends Phaser.Scene {
       this.txt(c, dx + 100, top + 50, name, GRADE_CSS[g], 22, 0, true);
       this.txt(c, dx + 100, top + 84, `${g} 등급 · ${this.selectedItem + 1}번 칸`, '#9a9488', 13);
       this.txt(c, dx, top + 140, ITEM_DESC[name] ?? '', '#c9c2b0', 15, W - dx - 30);
-      this.txt(c, dx, top + 220, '효과는 성장 단계에서 붙을 예정이다.', '#7a7480', 12);
+      this.txt(c, dx, top + 190, `효과: ${ITEM_EFFECT_TEXT[name] ?? '없음'}`, '#7dff7a', 15, W - dx - 30, true);
     }
     this.txt(c, 30, top + 34 + 3 * (size + gap) + 6, '칸을 눌러 자세히 보기 · 체력 물약은 줍는 즉시 마셔서 칸을 쓰지 않는다.', '#7a7480', 12);
   }
