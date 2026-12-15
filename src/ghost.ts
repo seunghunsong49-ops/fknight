@@ -3,7 +3,7 @@ import { Player } from './player';
 import { createKeyPrompt, floatText } from './prompt';
 import { getRun, nextAwakenCost, offerEssence } from './run';
 
-const NEAR = 140;
+const NEAR = 160;
 
 /**
  * 의문의 기사: 스테이지에 가끔 나타나는 혼령.

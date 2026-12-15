@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { AWAKENINGS } from './art';
 import { Player } from './player';
-import { SWORD_AURA_KILLS, updateRun } from './run';
+import { AWAKEN_HP, SWORD_AURA_KILLS, updateRun } from './run';
 
 /**
  * 체험용 패널 (VITE_TEST=1 로 빌드했을 때만 보인다).
@@ -29,7 +29,7 @@ export function buildTestPanel(ui: Phaser.Scene, gameplayKey: () => string | und
   const title = ui.add.text(0, 0, '체험 모드', { ...FONT, color: '#ffe680', fontStyle: 'bold' }).setShadow(1, 1, '#000', 0);
   const tiers = AWAKENINGS.map((a, i) =>
     button(`${i} ${a.name}`, () => {
-      updateRun(ui.registry, (r) => ({ awaken: i, maxHp: 5 + i, hp: 5 + i }));
+      updateRun(ui.registry, () => ({ awaken: i, maxHp: 5 + i * AWAKEN_HP, hp: 5 + i * AWAKEN_HP }));
       player()?.refreshLook();
     }),
   );

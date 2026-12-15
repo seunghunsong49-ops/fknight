@@ -133,7 +133,10 @@ export const SKILLS = [
 ];
 
 /** 실제로 보스에게 들어가는 한 방 피해. */
-export const swordDamage = (run: RunState) => run.sword.atk * 2 + 1;
+/** 각성 단계별 피해 배율과 단계마다 늘어나는 최대 체력 */
+export const AWAKEN_DAMAGE = [1, 1.3, 1.7, 2.2];
+export const AWAKEN_HP = 2;
+export const swordDamage = (run: RunState) => Math.round((run.sword.atk * 2 + 1) * (AWAKEN_DAMAGE[run.awaken] ?? 1));
 
 export type Drop = { type: 'sword'; sword: Sword } | { type: 'item'; name: string };
 
@@ -224,12 +227,12 @@ export function collectEssence(registry: Phaser.Data.DataManager) {
   registry.set('run', { ...run, essence: run.essence + 1 });
 }
 
-/** 의문의 기사에게 정수를 바친다. 충분하면 정수를 소모하고 각성(최대 체력 +1, 체력 +1). */
+/** 의문의 기사에게 정수를 바친다. 충분하면 정수를 소모하고 각성(최대 체력 +2, 체력 +2, 피해 배율 상승). */
 export function offerEssence(registry: Phaser.Data.DataManager): { ok: boolean; tier: number; cost: number | null } {
   const run = getRun(registry);
   const cost = nextAwakenCost(run);
   if (cost === null || run.essence < cost) return { ok: false, tier: run.awaken, cost };
   const tier = run.awaken + 1;
-  registry.set('run', { ...run, essence: run.essence - cost, awaken: tier, maxHp: run.maxHp + 1, hp: run.hp + 1 });
+  registry.set('run', { ...run, essence: run.essence - cost, awaken: tier, maxHp: run.maxHp + AWAKEN_HP, hp: run.hp + AWAKEN_HP });
   return { ok: true, tier, cost };
 }
