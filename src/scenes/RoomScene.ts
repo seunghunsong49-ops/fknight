@@ -242,7 +242,7 @@ export class RoomScene extends Phaser.Scene {
       // 크기가 커서 바닥에 묻히지 않게 조금 위에서 떨어뜨린다
       boss = this.monsters.spawnBoss(1, x, FLOOR_TOP - 160, ...range, {
         name: `${bossLabel(this.level)} (임시)`,
-        scale: 8,
+        scale: 5,
         hp: Math.round(80 * stageScale(this.level)),
         tint: 0xb98cff,
         stunMs: 200,
@@ -252,7 +252,7 @@ export class RoomScene extends Phaser.Scene {
       // 검 방: 녹슨 갑옷의 해골 기사
       boss = this.monsters.spawnBoss(1, x, FLOOR_TOP, ...range, {
         name: '해골 기사',
-        scale: 6,
+        scale: 3.75,
         hp: Math.round(18 * stageScale(this.level)),
         stunMs: 300,
         speedMul: 1.08 * tempoScale(this.level),
