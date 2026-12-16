@@ -23,6 +23,7 @@ import knight1Windup from '../sprites/knight1-windup.png?inline';
 import knight1Attack from '../sprites/knight1-attack.png?inline';
 import knight1Sword from '../sprites/knight1-sword.png?inline';
 import knight1Portrait from '../sprites/knight1-portrait.png?inline';
+import dragon from '../sprites/dragon.png?inline';
 import skeletonA from '../sprites/skeleton-a.png?inline';
 import skeletonB from '../sprites/skeleton-b.png?inline';
 import skeletonWindup from '../sprites/skeleton-windup.png?inline';
@@ -59,6 +60,8 @@ export class BootScene extends Phaser.Scene {
       this.load.image(`knight-sword-${tier}`, sword);
       this.load.image(`portrait-${tier}`, portrait);
     });
+    // 단락 보스 1페이즈 용(145x140, 오른쪽 보기). 아직 한 장이라 모든 동작에 같은 그림
+    for (const k of ['dragon-idle', 'dragon-windup', 'dragon-strike']) this.load.image(k, dragon);
     this.load.image('skeleton-a', skeletonA);
     this.load.image('skeleton-b', skeletonB);
     this.load.image('skeleton-windup', skeletonWindup);
