@@ -3,6 +3,8 @@ import { createMonsterTextures, createItemIcons, createSkillIcons, createDoorTex
 import { newRun } from '../run';
 // 직접 그린 그림(PNG)은 코드에 바로 넣어서 따로 파일을 올리지 않아도 되게 한다
 import beeA from '../sprites/bee-a.png?inline';
+import dknightA from '../sprites/dknight.png?inline';
+import dknightB from '../sprites/dknight-b.png?inline';
 import beeB from '../sprites/bee-b.png?inline';
 import beeWindup from '../sprites/bee-windup.png?inline';
 import beeStrike from '../sprites/bee-strike.png?inline';
@@ -46,6 +48,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    // 단락 보스 2페이즈 용기사(52x49, 오른쪽 보기)
+    this.load.image('dknight-a', dknightA);
+    this.load.image('dknight-b', dknightB);
     this.load.image('bee-a', beeA);
     this.load.image('bee-b', beeB);
     this.load.image('bee-windup', beeWindup);

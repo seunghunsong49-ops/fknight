@@ -817,6 +817,7 @@ export function createMonsterTextures(scene: Phaser.Scene) {
   paint(scene, 'stun-star', ['..Y..', '.YOY.', 'YOOOY', '.YOY.', '..Y..']);
   // 독침 벌 그림은 src/sprites의 PNG(BootScene에서 불러옴)
   scene.anims.create({ key: 'bee-fly', frames: [{ key: 'bee-a' }, { key: 'bee-b' }], frameRate: 8, repeat: -1 });
+  scene.anims.create({ key: 'dknight-walk', frames: [{ key: 'dknight-a' }, { key: 'dknight-b' }], frameRate: 6, repeat: -1 });
   scene.anims.create({ key: 'skeleton-walk', frames: [{ key: 'skeleton-a' }, { key: 'skeleton-b' }], frameRate: 5, repeat: -1 });
   scene.anims.create({ key: 'goblin-walk', frames: [{ key: 'goblin-a' }, { key: 'goblin-b' }], frameRate: 6, repeat: -1 });
   paint(scene, 'essence', ['..KKK..', '.KMMMK.', 'KMWMMmK', 'KMMMMmK', 'KMMMmmK', '.KmmmK.', '..KKK..']);

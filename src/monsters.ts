@@ -516,7 +516,7 @@ export class Monsters {
   private transformBoss(m: Monster) {
     const wall = m.getData('wall') as NonNullable<BossOptions['wall']>;
     const base = m.getData('kind') as Kind;
-    m.setData({ phase: 2, transforming: true, baseTint: wall.phase2Tint });
+    m.setData({ phase: 2, transforming: true, baseTint: 0 });
     const scene = this.scene;
     scene.tweens.killTweensOf(m);
     this.dragonPose(m, 'dragon-idle');
@@ -552,7 +552,7 @@ export class Monsters {
           scene.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: d, onComplete: () => ring.destroy() });
         }
         const t = tempoScale(this.level);
-        const kind: Kind = { ...base, name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
+        const kind: Kind = { ...base, walkAnim: 'dknight-walk', stand: 'dknight-a', windup: 'dknight-a', strike: 'dknight-b', body: [24, 40, 14, 8], name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
         m.setScale(wall.phase2Scale);
         m.play(kind.walkAnim);
         const [w, h, ox, oy] = kind.body;
@@ -561,7 +561,7 @@ export class Monsters {
         m.y = groundY - m.displayHeight / 2;
         m.x = Math.min(cx, (m.getData('maxX') as number) - 40);
         m.setData({ kind, transforming: false, state: 'chase', nextAttack: scene.time.now + 600 });
-        m.setTintMode(Phaser.TintModes.MULTIPLY).setTint(wall.phase2Tint);
+        m.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
         this.onBossPhase?.(wall.phase2Name);
       },
     });

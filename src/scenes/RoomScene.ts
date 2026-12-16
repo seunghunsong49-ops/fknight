@@ -250,7 +250,7 @@ export class RoomScene extends Phaser.Scene {
         tint: 0,
         stunMs: 150,
         speedMul: 1.5 * tempoScale(this.level),
-        wall: { phase2Name: '용기사 (임시)', phase2Scale: 3.2, phase2Tint: 0xff7a5a },
+        wall: { phase2Name: '용기사', phase2Scale: 2.4, phase2Tint: 0 },
       });
     } else if (this.kind === 'sword') {
       // 검 방: 녹슨 갑옷의 해골 기사
