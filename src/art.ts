@@ -62,7 +62,7 @@ export const KNIGHT_SCALE = 5;
  */
 export const DRAWN_KNIGHT_SIZE = 52;
 /** 각성 단계마다 기사가 조금씩 커진다. */
-export const KNIGHT_SCALES = [120 / DRAWN_KNIGHT_SIZE, 5.3, 5.6, 5.9];
+export const KNIGHT_SCALES = [(5 * 24) / DRAWN_KNIGHT_SIZE, (5.3 * 24) / DRAWN_KNIGHT_SIZE, 5.6, 5.9];
 
 export function paint(scene: Phaser.Scene, key: string, rows: string[], override: Record<string, number> = {}) {
   const w = rows[0].length;
@@ -165,10 +165,11 @@ export const AWAKENINGS: Awakening[] = [
 
 export const KNIGHT_SIZE = 24;
 /** 단계별 기사 그림 판 크기(정사각형) */
-export const KNIGHT_SIZES = [DRAWN_KNIGHT_SIZE, KNIGHT_SIZE, KNIGHT_SIZE, KNIGHT_SIZE];
+export const KNIGHT_SIZES = [DRAWN_KNIGHT_SIZE, DRAWN_KNIGHT_SIZE, KNIGHT_SIZE, KNIGHT_SIZE];
 /** 직접 그린 단계: 검을 따로 돌리지 않고, 검 각도에 따라 치켜든 그림(windup)과 베는 그림(strike)을 보여 준다. */
 export const DRAWN_SWING: Record<number, { windup: string; strike: string }> = {
   0: { windup: 'knight-windup-0', strike: 'knight-attack-0' },
+  1: { windup: 'knight-windup-1', strike: 'knight-attack-1' },
 };
 /** 24x24 판에서 원래 16x16 기사가 놓이는 위치 */
 export const KNIGHT_OFFSET = { x: 4, y: 8 };
@@ -242,16 +243,19 @@ function extractSword(tier: number) {
 export const portraitKey = (tier: number) => `portrait-${tier}`;
 
 export function createKnightTextures(scene: Phaser.Scene) {
-  // 기본 기사(0단계)는 직접 그린 PNG(BootScene에서 불러옴). 검 손잡이: 52x52 판 기준
+  // 견습 기사(0단계)와 은빛 기사(1단계)는 직접 그린 PNG(BootScene에서 불러옴). 검 손잡이: 52x52 판 기준
   SWORD_GRIP[0] = { gx: 37.5, gy: 43, ox: 3.5 / 8, oy: 18 / 21 };
-  scene.anims.create({
-    key: 'knight-walk-0',
-    frames: [{ key: knightKey('walk', 0) }, { key: knightKey('stand', 0) }],
-    frameRate: 8,
-    repeat: -1,
-  });
+  SWORD_GRIP[1] = { gx: 37, gy: 40.5, ox: 3 / 7, oy: 25.5 / 29 };
+  for (const tier of Object.keys(DRAWN_SWING).map(Number)) {
+    scene.anims.create({
+      key: `knight-walk-${tier}`,
+      frames: [{ key: knightKey('walk', tier) }, { key: knightKey('stand', tier) }],
+      frameRate: 8,
+      repeat: -1,
+    });
+  }
   AWAKENINGS.forEach(({ colors }, tier) => {
-    if (tier === 0) return;
+    if (DRAWN_SWING[tier]) return;
     for (const [name, legs] of Object.entries(LEGS)) {
       paint(scene, knightKey(name, tier), composeKnight(tier, legs), colors);
       // 공격할 때: 검을 뺀 몸 + 따로 휘두르는 검
