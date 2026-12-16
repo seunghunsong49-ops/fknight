@@ -38,6 +38,9 @@ export interface Kind {
   minLevel?: number;
 }
 
+/** 벽 용을 바닥에서 조금 내려 발이 풀밭에 묻히게 하는 화면 픽셀. */
+const DRAGON_SINK = 14;
+
 export const KINDS: Kind[] = [
   {
     name: '고블린',
@@ -204,11 +207,15 @@ export class Monsters {
     if (opts.tint) m.setTint(opts.tint);
     if (opts.wall) {
       // 벽에 붙은 1페이즈: 중력 없이 바닥에 딱 붙어 서서 기사를 바라본다
-      m.body.setAllowGravity(false).setImmovable(true).setVelocity(0, 0);
-      m.y = groundY - m.displayHeight / 2;
-      m.x = maxX + 80 - m.displayWidth * 0.42;
-      m.setFlipX(true);
       m.anims.stop();
+      m.setTexture('dragon-idle');
+      // 몸통만 판정(날개·꼬리 여백 제외). 그림은 왼쪽을 보도록 뒤집으니 가로 오프셋도 뒤집어 둔다
+      m.body.setSize(80, 110).setOffset(145 - 120, 28);
+      m.body.setAllowGravity(false).setImmovable(true).setVelocity(0, 0);
+      // 발끝이 풀밭에 살짝 묻히도록 그림 바닥보다 조금 아래에 둔다
+      m.y = groundY - m.displayHeight / 2 + DRAGON_SINK;
+      m.x = maxX + 80 - m.displayWidth * 0.5;
+      m.setFlipX(true);
       m.setData({ phase: 1, wall: opts.wall, wbState: 'idle', wbUntil: this.scene.time.now + 1500, groundY });
     }
     return m;
@@ -315,7 +322,7 @@ export class Monsters {
     if (state !== 'idle') {
       m.setData({ wbState: 'idle', wbUntil: now + 1300 });
       this.restoreTint(m);
-      m.setTexture('skeleton-a');
+      m.setTexture('dragon-idle');
       return;
     }
     const tint = (c: number, ms: number) => {
@@ -328,21 +335,23 @@ export class Monsters {
     if (Math.random() < 0.5) {
       // 화염 숨결: 0.9초 준비(주황 깜빡임) 뒤 1.2초 동안 바닥 가까이로 불길이 쏟아진다
       m.setData({ wbState: 'breath', wbUntil: now + 900 + 1200 });
-      m.setTexture('skeleton-windup');
+      m.setTexture('dragon-windup');
       tint(0xffa040, 900);
       this.scene.time.delayedCall(900, () => {
         if (!m.active || m.getData('phase') !== 1) return;
-        m.setTexture('skeleton-strike');
-        const mouthY = groundY - 55;
+        m.setTexture('dragon-strike');
+        // 입(그림 위쪽 40%)에서 뿜은 불길이 바닥 가까이로 내려와 낮게 깔린다
+        const mouthX = left + m.displayWidth * 0.08;
+        const mouthY = m.getBounds().top + m.displayHeight * 0.4;
         const ev = this.scene.time.addEvent({ delay: 70, repeat: 16, callback: () => {
           if (!m.active || m.getData('phase') !== 1) return ev.remove();
-          this.fireball(left + 30, mouthY + Phaser.Math.Between(-14, 14));
+          this.fireball(mouthX, mouthY, groundY - 55 + Phaser.Math.Between(-14, 14));
         } });
       });
     } else {
       // 앞발 내려찍기: 벽 앞 넓은 범위가 0.9초 동안 붉게 표시된 뒤 내려찍는다
       m.setData({ wbState: 'slam', wbUntil: now + 900 + 400 });
-      m.setTexture('skeleton-windup');
+      m.setTexture('dragon-windup');
       tint(0xff6060, 900);
       const x0 = left - 380;
       const x1 = left + 40;
@@ -351,7 +360,7 @@ export class Monsters {
       this.scene.time.delayedCall(900, () => {
         zone.destroy();
         if (!m.active || m.getData('phase') !== 1) return;
-        m.setTexture('skeleton-strike');
+        m.setTexture('dragon-strike');
         this.scene.cameras.main.shake(220, 0.012);
         const dust = this.scene.add.rectangle(x0, groundY - 30, x1 - x0, 30, 0xd8c8a8, 0.8).setOrigin(0, 0).setDepth(6);
         this.scene.tweens.add({ targets: dust, alpha: 0, scaleY: 2.5, duration: 350, onComplete: () => dust.destroy() });
@@ -362,13 +371,14 @@ export class Monsters {
   }
 
   /** 용의 불길 하나: 왼쪽으로 낮게 날아가며 닿으면 다친다. */
-  private fireball(x: number, y: number) {
+  private fireball(x: number, y: number, lowY = y) {
     const scene = this.scene;
     const f = scene.add.circle(x, y, Phaser.Math.Between(14, 20), Phaser.Utils.Array.GetRandom([0xff7a2a, 0xffb040, 0xff5020]), 0.95).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
     const born = scene.time.now;
     const step = (_t: number, delta: number) => {
       if (!f.active) return scene.events.off('update', step);
       f.x -= (620 * delta) / 1000;
+      if (f.y < lowY) f.y = Math.min(lowY, f.y + (900 * delta) / 1000);
       f.setScale(1 + (scene.time.now - born) / 1400);
       const p = this.player.sprite.body;
       if (Phaser.Geom.Intersects.CircleToRectangle(new Phaser.Geom.Circle(f.x, f.y, f.radius * f.scaleX * 0.7), new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
@@ -389,27 +399,48 @@ export class Monsters {
     const base = m.getData('kind') as Kind;
     m.setData({ phase: 2, transforming: true, baseTint: wall.phase2Tint });
     const scene = this.scene;
-    scene.cameras.main.flash(500, 255, 240, 200);
-    scene.cameras.main.shake(300, 0.012);
-    const ring = scene.add.circle(m.x, m.y, 60, 0xffffff, 0.8).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
-    scene.tweens.add({ targets: ring, scale: 7, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
-    this.floatText(m.x, m.getBounds().top - 20, wall.phase2Name, '#ffb08a');
-    m.setTint(0xffffff);
     const groundY = m.getData('groundY') as number;
+    const cx = m.x;
+    const cy = m.y;
+    // 1) 용이 하얗게 달아오르며 몸을 떨고, 보랏빛 불꽃이 사방으로 튄다
+    scene.cameras.main.shake(900, 0.008);
+    this.floatText(cx, m.getBounds().top - 20, wall.phase2Name, '#ffb08a');
+    const blink = scene.time.addEvent({ delay: 90, repeat: 9, callback: () => (blink.repeatCount % 2 ? m.setTint(0xffffff) : m.setTint(0xb070ff)) });
+    m.setTintMode(Phaser.TintModes.FILL);
+    const sparks = scene.time.addEvent({ delay: 60, repeat: 14, callback: () => {
+      const b = m.getBounds();
+      const s = scene.add.circle(Phaser.Math.Between(b.left, b.right), Phaser.Math.Between(b.top, b.bottom), Phaser.Math.Between(6, 14), Phaser.Utils.Array.GetRandom([0x9a40ff, 0xd080ff, 0xff60c0]), 0.9).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+      scene.tweens.add({ targets: s, x: cx + (s.x - cx) * 2, y: s.y - 80, alpha: 0, scale: 0.2, duration: 600, onComplete: () => s.destroy() });
+    } });
+    // 2) 빛 속으로 줄어들며 사라진다
     scene.tweens.add({
       targets: m,
-      scale: wall.phase2Scale,
-      duration: 600,
+      scale: m.scale * 0.25,
+      duration: 900,
       ease: 'Quad.easeIn',
       onUpdate: () => (m.y = groundY - m.displayHeight / 2),
       onComplete: () => {
+        blink.remove();
+        sparks.remove();
         if (!m.active) return;
+        // 3) 섬광과 충격파 속에서 용기사가 나타난다
+        scene.cameras.main.flash(450, 255, 230, 255);
+        scene.cameras.main.shake(250, 0.014);
+        for (const [r, c, d] of [[50, 0xffffff, 500], [40, 0xb070ff, 750]] as const) {
+          const ring = scene.add.circle(cx, groundY - 50, r, c, 0.85).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+          scene.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: d, onComplete: () => ring.destroy() });
+        }
         const t = tempoScale(this.level);
         const kind: Kind = { ...base, name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
-        m.setData({ kind, transforming: false, state: 'chase', nextAttack: scene.time.now + 600 });
-        m.body.setAllowGravity(true).setImmovable(false);
-        m.setTint(wall.phase2Tint);
+        m.setScale(wall.phase2Scale);
         m.play(kind.walkAnim);
+        const [w, h, ox, oy] = kind.body;
+        m.body.setSize(w, h).setOffset(ox, oy);
+        m.body.setAllowGravity(true).setImmovable(false);
+        m.y = groundY - m.displayHeight / 2;
+        m.x = Math.min(cx, (m.getData('maxX') as number) - 40);
+        m.setData({ kind, transforming: false, state: 'chase', nextAttack: scene.time.now + 600 });
+        m.setTintMode(Phaser.TintModes.MULTIPLY).setTint(wall.phase2Tint);
         this.onBossPhase?.(wall.phase2Name);
       },
     });

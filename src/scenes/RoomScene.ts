@@ -242,12 +242,12 @@ export class RoomScene extends Phaser.Scene {
     const range: [number, number] = [80, this.width - 80];
     let boss: Boss;
     if (this.kind === 'boss') {
-      // 단락 보스(임시 그림): 1페이즈는 오른쪽 벽에 붙은 거대한 용, 반피가 되면 작은 용기사로 변해 돌아다닌다
+      // 단락 보스: 1페이즈는 오른쪽 벽에 붙은 거대한 용, 반피가 되면 작은 용기사로 변해 돌아다닌다
       boss = this.monsters.spawnBoss(1, this.width - 230, FLOOR_TOP, ...range, {
-        name: '거대한 용 (임시)',
-        scale: 8,
+        name: '거대한 용',
+        scale: 2.3,
         hp: Math.round(400 * stageScale(this.level)),
-        tint: 0x9b5fd0,
+        tint: 0,
         stunMs: 150,
         speedMul: 1.5 * tempoScale(this.level),
         wall: { phase2Name: '용기사 (임시)', phase2Scale: 3.2, phase2Tint: 0xff7a5a },
