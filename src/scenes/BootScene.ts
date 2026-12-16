@@ -24,6 +24,16 @@ import knight1Attack from '../sprites/knight1-attack.png?inline';
 import knight1Sword from '../sprites/knight1-sword.png?inline';
 import knight1Portrait from '../sprites/knight1-portrait.png?inline';
 import dragon from '../sprites/dragon.png?inline';
+import dragonBreath from '../sprites/dragon-breath.png?inline';
+import dragonRoar from '../sprites/dragon-roar.png?inline';
+import dragonLunge from '../sprites/dragon-lunge.png?inline';
+import dragonFxBreath from '../sprites/dragon-fx-breath.png?inline';
+import dragonFxFlame from '../sprites/dragon-fx-flame.png?inline';
+import dragonFxMeteorSmall from '../sprites/dragon-fx-meteor-small.png?inline';
+import dragonFxMeteorBig from '../sprites/dragon-fx-meteor-big.png?inline';
+import dragonFxMeteorImpact from '../sprites/dragon-fx-meteor-impact.png?inline';
+import dragonFxOrb from '../sprites/dragon-fx-orb.png?inline';
+import dragonFxOrbImpact from '../sprites/dragon-fx-orb-impact.png?inline';
 import skeletonA from '../sprites/skeleton-a.png?inline';
 import skeletonB from '../sprites/skeleton-b.png?inline';
 import skeletonWindup from '../sprites/skeleton-windup.png?inline';
@@ -62,6 +72,17 @@ export class BootScene extends Phaser.Scene {
     });
     // 단락 보스 1페이즈 용(145x140, 오른쪽 보기). 아직 한 장이라 모든 동작에 같은 그림
     for (const k of ['dragon-idle', 'dragon-windup', 'dragon-strike']) this.load.image(k, dragon);
+    // 용의 공격 그림(모두 오른쪽 보기): 불 뿜기 자세·포효(운석)·덤벼들기(보라 불덩이) + 효과
+    this.load.image('dragon-breath', dragonBreath);
+    this.load.image('dragon-roar', dragonRoar);
+    this.load.image('dragon-lunge', dragonLunge);
+    this.load.image('dragon-fx-breath', dragonFxBreath);
+    this.load.image('dragon-fx-flame', dragonFxFlame);
+    this.load.image('dragon-fx-meteor-small', dragonFxMeteorSmall);
+    this.load.image('dragon-fx-meteor-big', dragonFxMeteorBig);
+    this.load.image('dragon-fx-meteor-impact', dragonFxMeteorImpact);
+    this.load.image('dragon-fx-orb', dragonFxOrb);
+    this.load.image('dragon-fx-orb-impact', dragonFxOrbImpact);
     this.load.image('skeleton-a', skeletonA);
     this.load.image('skeleton-b', skeletonB);
     this.load.image('skeleton-windup', skeletonWindup);
