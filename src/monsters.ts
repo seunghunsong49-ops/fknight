@@ -208,14 +208,10 @@ export class Monsters {
     if (opts.wall) {
       // 벽에 붙은 1페이즈: 중력 없이 바닥에 딱 붙어 서서 기사를 바라본다
       m.anims.stop();
-      m.setTexture('dragon-idle');
-      // 몸통만 판정(날개·꼬리 여백 제외). 그림은 왼쪽을 보도록 뒤집으니 가로 오프셋도 뒤집어 둔다
-      m.body.setSize(80, 110).setOffset(145 - 120, 28);
       m.body.setAllowGravity(false).setImmovable(true).setVelocity(0, 0);
-      // 발끝이 풀밭에 살짝 묻히도록 그림 바닥보다 조금 아래에 둔다
-      m.y = groundY - m.displayHeight / 2 + DRAGON_SINK;
-      m.x = maxX + 80 - m.displayWidth * 0.5;
       m.setFlipX(true);
+      m.setData({ wallRight: maxX + 80, groundY });
+      this.dragonPose(m, 'dragon-idle');
       m.setData({ phase: 1, wall: opts.wall, wbState: 'idle', wbUntil: this.scene.time.now + 1500, groundY });
     }
     return m;
@@ -313,84 +309,207 @@ export class Monsters {
     }
   }
 
-  /** 1페이즈 용: 벽에 붙어 화염 숨결(낮게 깔리는 불길, 뛰어서 피함)과 앞발 내려찍기(붉은 범위, 물러나서 피함)를 번갈아 쓴다. */
+  /** 벽 용의 자세를 바꾼다. 그림마다 크기가 달라서 오른쪽 벽과 바닥에 다시 맞춘다. */
+  private dragonPose(m: Monster, key: string) {
+    m.setTexture(key);
+    const right = m.getData('wallRight') as number;
+    const groundY = m.getData('groundY') as number;
+    // 발끝이 풀밭에 살짝 묻히도록 그림 바닥보다 조금 아래에 둔다
+    m.y = groundY - m.displayHeight / 2 + DRAGON_SINK;
+    m.x = right - m.displayWidth / 2;
+    // 몸통만 판정(날개·꼬리 여백 제외)
+    const w = m.frame.width;
+    const h = m.frame.height;
+    m.body.setSize(w * 0.55, h * 0.75).setOffset(w * 0.2, h * 0.22);
+  }
+
+  /** 용 공격이 기사에 닿았는지 보고, 닿으면 다치게 한다. */
+  private dragonHits(rect: Phaser.Geom.Rectangle, fromX: number) {
+    const p = this.player.sprite.body;
+    if (Phaser.Geom.Intersects.RectangleToRectangle(rect, new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height)) && this.player.hurt(fromX)) this.onPlayerHurt();
+  }
+
+  /** 프레임마다 움직이는 효과 하나. step이 false를 돌려주거나 방이 끝나면 멈춘다. */
+  private every(step: (dt: number) => boolean) {
+    const scene = this.scene;
+    const fn = (_t: number, delta: number) => {
+      if (!step(delta / 1000)) scene.events.off('update', fn);
+    };
+    scene.events.on('update', fn);
+    scene.events.once('shutdown', () => scene.events.off('update', fn));
+  }
+
+  /** 1페이즈 용: 벽에 붙어 세 가지 기본 공격(불 뿜기, 포효+운석, 덤벼들기+보라 불덩이)을 돌아가며 쓴다. */
   private updateWallBoss(m: Monster, now: number) {
     if (this.player.isDead || now < m.getData('wbUntil')) return;
-    const state = m.getData('wbState') as string;
-    const groundY = m.getData('groundY') as number;
-    const left = m.getBounds().left;
-    if (state !== 'idle') {
-      m.setData({ wbState: 'idle', wbUntil: now + 1300 });
+    if (m.getData('wbState') !== 'idle') {
+      m.setData({ wbState: 'idle', wbUntil: now + 1100 });
       this.restoreTint(m);
-      m.setTexture('dragon-idle');
+      this.dragonPose(m, 'dragon-idle');
       return;
     }
-    const tint = (c: number, ms: number) => {
-      const ev = this.scene.time.addEvent({ delay: 100, repeat: Math.floor(ms / 100), callback: () => {
-        if (!m.active || m.getData('dead') || m.getData('phase') !== 1) return ev.remove();
-        if (ev.repeatCount % 2) m.setTint(c);
-        else this.restoreTint(m);
-      } });
-    };
-    if (Math.random() < 0.5) {
-      // 화염 숨결: 0.9초 준비(주황 깜빡임) 뒤 1.2초 동안 바닥 가까이로 불길이 쏟아진다
-      m.setData({ wbState: 'breath', wbUntil: now + 900 + 1200 });
-      m.setTexture('dragon-windup');
-      tint(0xffa040, 900);
-      this.scene.time.delayedCall(900, () => {
-        if (!m.active || m.getData('phase') !== 1) return;
-        m.setTexture('dragon-strike');
-        // 입(그림 위쪽 40%)에서 뿜은 불길이 바닥 가까이로 내려와 낮게 깔린다
-        const mouthX = left + m.displayWidth * 0.08;
-        const mouthY = m.getBounds().top + m.displayHeight * 0.4;
-        const ev = this.scene.time.addEvent({ delay: 70, repeat: 16, callback: () => {
-          if (!m.active || m.getData('phase') !== 1) return ev.remove();
-          this.fireball(mouthX, mouthY, groundY - 55 + Phaser.Math.Between(-14, 14));
-        } });
-      });
-    } else {
-      // 앞발 내려찍기: 벽 앞 넓은 범위가 0.9초 동안 붉게 표시된 뒤 내려찍는다
-      m.setData({ wbState: 'slam', wbUntil: now + 900 + 400 });
-      m.setTexture('dragon-windup');
-      tint(0xff6060, 900);
-      const x0 = left - 380;
-      const x1 = left + 40;
-      const zone = this.scene.add.rectangle(x0, groundY - 70, x1 - x0, 70, 0xff3030, 0.25).setOrigin(0, 0).setDepth(3);
-      this.scene.tweens.add({ targets: zone, alpha: { from: 0.15, to: 0.45 }, yoyo: true, repeat: 3, duration: 110 });
-      this.scene.time.delayedCall(900, () => {
-        zone.destroy();
-        if (!m.active || m.getData('phase') !== 1) return;
-        m.setTexture('dragon-strike');
-        this.scene.cameras.main.shake(220, 0.012);
-        const dust = this.scene.add.rectangle(x0, groundY - 30, x1 - x0, 30, 0xd8c8a8, 0.8).setOrigin(0, 0).setDepth(6);
-        this.scene.tweens.add({ targets: dust, alpha: 0, scaleY: 2.5, duration: 350, onComplete: () => dust.destroy() });
-        const p = this.player.sprite.body;
-        if (p.right > x0 && p.left < x1 && p.bottom > groundY - 90 && this.player.hurt(m.x)) this.onPlayerHurt();
+    const last = m.getData('wbLast') as string | undefined;
+    const pick = Phaser.Utils.Array.GetRandom(['breath', 'roar', 'lunge'].filter((a) => a !== last));
+    m.setData({ wbLast: pick });
+    if (pick === 'breath') this.dragonBreath(m, now);
+    else if (pick === 'roar') this.dragonRoar(m, now);
+    else this.dragonLunge(m, now);
+  }
+
+  private dragonBlink(m: Monster, color: number, ms: number) {
+    const ev = this.scene.time.addEvent({ delay: 100, repeat: Math.floor(ms / 100), callback: () => {
+      if (!m.active || m.getData('dead') || m.getData('phase') !== 1) return ev.remove();
+      if (ev.repeatCount % 2) m.setTint(color);
+      else this.restoreTint(m);
+    } });
+  }
+
+  /** 불 뿜기: 엎드려 입에 불을 모았다가, 바닥을 따라 큰 불길 두 줄기를 뿜는다. 뛰어서 피한다. */
+  private dragonBreath(m: Monster, now: number) {
+    const scene = this.scene;
+    m.setData({ wbState: 'breath', wbUntil: now + 900 + 1500 });
+    this.dragonPose(m, 'dragon-breath');
+    this.dragonBlink(m, 0xffa040, 900);
+    const b = m.getBounds();
+    const mouthX = b.left + 20;
+    const mouthY = b.top + b.height * 0.55;
+    const charge = scene.add.image(mouthX, mouthY, 'dragon-fx-breath').setFlipX(true).setOrigin(1, 0.5).setScale(0.3).setDepth(6);
+    scene.tweens.add({ targets: charge, scale: 1.4, duration: 900, ease: 'Quad.easeIn' });
+    const groundY = m.getData('groundY') as number;
+    for (const delay of [900, 1550]) {
+      scene.time.delayedCall(delay, () => {
+        if (!m.active || m.getData('phase') !== 1) return charge.destroy();
+        if (delay === 900) scene.tweens.add({ targets: charge, alpha: 0, duration: 900, delay: 300, onComplete: () => charge.destroy() });
+        scene.cameras.main.shake(150, 0.006);
+        const f = scene.add.image(mouthX, groundY - 4, 'dragon-fx-flame').setFlipX(true).setOrigin(0.5, 1).setScale(1.1).setDepth(6);
+        const hitSet = new Set<object>();
+        this.every((dt) => {
+          if (!f.active) return false;
+          f.x -= 640 * dt;
+          const fb = f.getBounds();
+          // 불길 아래쪽(키보다 낮은 부분)만 판정: 점프로 넘을 수 있다
+          if (!hitSet.size) {
+            const r = new Phaser.Geom.Rectangle(fb.x + 20, fb.bottom - 62, fb.width - 40, 62);
+            const p = this.player.sprite.body;
+            if (Phaser.Geom.Intersects.RectangleToRectangle(r, new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
+              hitSet.add(f);
+              if (this.player.hurt(fb.right)) this.onPlayerHurt();
+            }
+          }
+          if (fb.right < -50) {
+            f.destroy();
+            return false;
+          }
+          return true;
+        });
       });
     }
   }
 
-  /** 용의 불길 하나: 왼쪽으로 낮게 날아가며 닿으면 다친다. */
-  private fireball(x: number, y: number, lowY = y) {
+  /** 포효: 날개를 펴고 울부짖으면 하늘에서 보라 운석이 쏟아진다. 땅의 그림자를 보고 피한다. */
+  private dragonRoar(m: Monster, now: number) {
     const scene = this.scene;
-    const f = scene.add.circle(x, y, Phaser.Math.Between(14, 20), Phaser.Utils.Array.GetRandom([0xff7a2a, 0xffb040, 0xff5020]), 0.95).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
-    const born = scene.time.now;
-    const step = (_t: number, delta: number) => {
-      if (!f.active) return scene.events.off('update', step);
-      f.x -= (620 * delta) / 1000;
-      if (f.y < lowY) f.y = Math.min(lowY, f.y + (900 * delta) / 1000);
-      f.setScale(1 + (scene.time.now - born) / 1400);
-      const p = this.player.sprite.body;
-      if (Phaser.Geom.Intersects.CircleToRectangle(new Phaser.Geom.Circle(f.x, f.y, f.radius * f.scaleX * 0.7), new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
-        if (this.player.hurt(f.x + 40)) this.onPlayerHurt();
-      }
-      if (scene.time.now - born > 2200) {
-        f.destroy();
-        scene.events.off('update', step);
-      }
-    };
-    scene.events.on('update', step);
-    scene.events.once('shutdown', () => scene.events.off('update', step));
+    m.setData({ wbState: 'roar', wbUntil: now + 600 + 2400 });
+    this.dragonPose(m, 'dragon-roar');
+    this.dragonBlink(m, 0xc080ff, 600);
+    const groundY = m.getData('groundY') as number;
+    const minX = (m.getData('minX') as number) - 40;
+    const maxX = m.getBounds().left - 40;
+    scene.time.delayedCall(600, () => {
+      if (!m.active || m.getData('phase') !== 1) return;
+      scene.cameras.main.shake(700, 0.01);
+      const rb = m.getBounds();
+      const ring = scene.add.circle(rb.left + rb.width * 0.3, rb.top + rb.height * 0.18, 30, 0xc080ff, 0.35).setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
+      scene.tweens.add({ targets: ring, scale: 6, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+      // 하나는 기사 자리를 노리고, 나머지는 방 안에 흩어진다
+      const xs = [this.player.sprite.x];
+      for (let i = 0; i < 6; i++) xs.push(Phaser.Math.Between(minX, maxX));
+      xs.forEach((x, i) => scene.time.delayedCall(i * 220, () => m.active && m.getData('phase') === 1 && this.meteor(Phaser.Math.Clamp(x, minX, maxX), groundY, i === 0 || Math.random() < 0.35)));
+    });
+  }
+
+  private meteor(x: number, groundY: number, big: boolean) {
+    const scene = this.scene;
+    const radius = big ? 80 : 55;
+    const shadow = scene.add.ellipse(x, groundY - 4, radius * 2, 22, 0x2a0040, 0.25).setDepth(3);
+    scene.tweens.add({ targets: shadow, alpha: 0.6, scaleX: { from: 0.4, to: 1 }, duration: 800 });
+    // 오른쪽 위에서 왼쪽 아래로 비스듬히 떨어진다(그림을 뒤집어 왼쪽으로 기울게)
+    const rock = scene.add.image(x + 260, groundY - 760, big ? 'dragon-fx-meteor-big' : 'dragon-fx-meteor-small').setFlipX(true).setScale(big ? 1.6 : 1.6).setDepth(6).setOrigin(0.3, 0.85);
+    scene.tweens.add({
+      targets: rock,
+      x,
+      y: groundY,
+      duration: 800,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        rock.destroy();
+        shadow.destroy();
+        const boom = scene.add.image(x, groundY + 6, 'dragon-fx-meteor-impact').setOrigin(0.5, 1).setScale(big ? 2 : 1.4).setDepth(6);
+        scene.tweens.add({ targets: boom, alpha: 0, duration: 450, delay: 150, onComplete: () => boom.destroy() });
+        scene.cameras.main.shake(120, big ? 0.008 : 0.004);
+        this.dragonHits(new Phaser.Geom.Rectangle(x - radius, groundY - 90, radius * 2, 90), x);
+      },
+    });
+  }
+
+  /** 덤벼들기: 몸을 낮췄다가 앞으로 튀어나오며 앞쪽을 짓누르고, 기사 쪽으로 보라 불덩이를 쏜다. */
+  private dragonLunge(m: Monster, now: number) {
+    const scene = this.scene;
+    m.setData({ wbState: 'lunge', wbUntil: now + 800 + 1300 });
+    this.dragonPose(m, 'dragon-lunge');
+    this.dragonBlink(m, 0xff6060, 800);
+    const groundY = m.getData('groundY') as number;
+    const home = m.x;
+    const reach = 260;
+    const b = m.getBounds();
+    const x0 = b.left - reach;
+    const x1 = b.left + 60;
+    const zone = scene.add.rectangle(x0, groundY - 90, x1 - x0, 90, 0xff3030, 0.25).setOrigin(0, 0).setDepth(3);
+    scene.tweens.add({ targets: zone, alpha: { from: 0.15, to: 0.45 }, yoyo: true, repeat: 3, duration: 100 });
+    scene.time.delayedCall(800, () => {
+      zone.destroy();
+      if (!m.active || m.getData('phase') !== 1) return;
+      scene.tweens.add({
+        targets: m,
+        x: home - reach,
+        duration: 160,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (!m.active || m.getData('phase') !== 1) return;
+          scene.cameras.main.shake(200, 0.012);
+          this.dragonHits(new Phaser.Geom.Rectangle(x0, groundY - 110, x1 - x0, 110), m.x);
+          // 입에서 기사 쪽으로 보라 불덩이
+          const mb = m.getBounds();
+          const ox = mb.left + 30;
+          const oy = mb.top + mb.height * 0.4;
+          const tx = this.player.sprite.x;
+          const ty = this.player.sprite.body.center.y;
+          const ang = Math.atan2(ty - oy, tx - ox);
+          const orb = scene.add.image(ox, oy, 'dragon-fx-orb').setFlipX(true).setScale(1.2).setDepth(6).setOrigin(0.2, 0.5);
+          orb.setRotation(ang + Math.PI);
+          const vx = Math.cos(ang) * 520;
+          const vy = Math.sin(ang) * 520;
+          this.every((dt) => {
+            if (!orb.active) return false;
+            orb.x += vx * dt;
+            orb.y += vy * dt;
+            const p = this.player.sprite.body;
+            const hitP = Phaser.Geom.Intersects.CircleToRectangle(new Phaser.Geom.Circle(orb.x, orb.y, 32), new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height));
+            if (hitP || orb.y > groundY - 20 || orb.x < -60) {
+              const ix = orb.x;
+              const iy = Math.min(orb.y, groundY - 20);
+              orb.destroy();
+              const boom = scene.add.image(ix, iy + 30, 'dragon-fx-orb-impact').setOrigin(0.5, 1).setScale(1.3).setDepth(6);
+              scene.tweens.add({ targets: boom, alpha: 0, duration: 450, delay: 150, onComplete: () => boom.destroy() });
+              this.dragonHits(new Phaser.Geom.Rectangle(ix - 70, iy - 60, 140, 100), ix + 1);
+              return false;
+            }
+            return true;
+          });
+          scene.tweens.add({ targets: m, x: home, duration: 500, delay: 350, ease: 'Sine.easeInOut' });
+        },
+      });
+    });
   }
 
   /** 반피: 용이 빛에 휩싸여 작은 용기사로 변하고, 이제 맵을 돌아다니며 싸운다. */
@@ -399,6 +518,8 @@ export class Monsters {
     const base = m.getData('kind') as Kind;
     m.setData({ phase: 2, transforming: true, baseTint: wall.phase2Tint });
     const scene = this.scene;
+    scene.tweens.killTweensOf(m);
+    this.dragonPose(m, 'dragon-idle');
     const groundY = m.getData('groundY') as number;
     const cx = m.x;
     const cy = m.y;
