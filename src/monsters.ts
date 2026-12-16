@@ -129,6 +129,8 @@ export interface BossOptions {
   tempo?: number;
   /** 중간 보스: 체력이 절반이 되면 노란 테두리가 씌워지고 끊기지 않는 한 방을 휘두른다 */
   midBoss?: boolean;
+  /** 단락 보스: 1페이즈는 오른쪽 벽에 붙어 움직이지 않고, 반피가 되면 작아져 돌아다닌다 */
+  wall?: { phase2Name: string; phase2Scale: number; phase2Tint: number };
 }
 
 type Monster = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
@@ -150,6 +152,8 @@ export class Monsters {
   readonly group: Phaser.Physics.Arcade.Group;
   /** 보스가 쓰러졌을 때 (방에서 전리품을 떨어뜨린다) */
   onBossKilled?: (m: Monster) => void;
+  /** 단락 보스가 2페이즈로 바뀌었을 때(새 이름) */
+  onBossPhase?: (name: string) => void;
 
   constructor(
     private scene: Phaser.Scene,
@@ -198,6 +202,15 @@ export class Monsters {
     const m = this.create(kind, x, groundY, minX, maxX);
     m.setData({ hp: opts.hp, maxHp: opts.hp, boss: true, baseTint: opts.tint, state: 'chase', midBoss: !!opts.midBoss });
     if (opts.tint) m.setTint(opts.tint);
+    if (opts.wall) {
+      // 벽에 붙은 1페이즈: 중력 없이 바닥에 딱 붙어 서서 기사를 바라본다
+      m.body.setAllowGravity(false).setImmovable(true).setVelocity(0, 0);
+      m.y = groundY - m.displayHeight / 2;
+      m.x = maxX + 80 - m.displayWidth * 0.42;
+      m.setFlipX(true);
+      m.anims.stop();
+      m.setData({ phase: 1, wall: opts.wall, wbState: 'idle', wbUntil: this.scene.time.now + 1500, groundY });
+    }
     return m;
   }
 
@@ -232,6 +245,13 @@ export class Monsters {
       any = true;
       const damage = Math.max(1, Math.round(swordDamage(run) * mult));
       m.setData('hp', m.getData('hp') - damage);
+      // 1페이즈 용은 반피 아래로 한 번에 떨어지지 않고 반드시 용기사로 변한다
+      if (m.getData('phase') === 1 && m.getData('hp') <= m.getData('maxHp') / 2) {
+        m.setData('hp', Math.max(1, Math.floor(m.getData('maxHp') / 2)));
+        this.floatText(m.x, m.y - 50, `-${damage}`);
+        this.transformBoss(m);
+        continue;
+      }
       m.setTint(0xff7070);
       this.scene.time.delayedCall(120, () => m.active && !m.getData('dead') && this.restoreTint(m));
       this.floatText(m.x, m.y - 50, `-${damage}`);
@@ -247,8 +267,11 @@ export class Monsters {
         this.enrage(m);
         continue;
       }
-      // 분노의 한 방은 맞아도 끊기지 않는다
-      if (m.getData('armor')) continue;
+      // 분노의 한 방, 벽에 붙은 용, 변신 중에는 맞아도 끊기지 않는다
+      if (m.getData('armor') || m.getData('phase') === 1) {
+        this.scene.time.delayedCall(90, () => m.active && !m.getData('dead') && this.restoreTint(m));
+        continue;
+      }
       this.stun(m);
       // 올려 베기: 공중으로 띄우고, 떨어질 때까지 기절(보스는 안 뜬다)
       if (opts.launch && !m.getData('boss')) {
@@ -281,6 +304,115 @@ export class Monsters {
       const stars = [0, 1, 2].map(() => this.scene.add.image(m.x, m.y, 'stun-star').setScale(3).setDepth(7));
       m.setData('stars', stars);
     }
+  }
+
+  /** 1페이즈 용: 벽에 붙어 화염 숨결(낮게 깔리는 불길, 뛰어서 피함)과 앞발 내려찍기(붉은 범위, 물러나서 피함)를 번갈아 쓴다. */
+  private updateWallBoss(m: Monster, now: number) {
+    if (this.player.isDead || now < m.getData('wbUntil')) return;
+    const state = m.getData('wbState') as string;
+    const groundY = m.getData('groundY') as number;
+    const left = m.getBounds().left;
+    if (state !== 'idle') {
+      m.setData({ wbState: 'idle', wbUntil: now + 1300 });
+      this.restoreTint(m);
+      m.setTexture('skeleton-a');
+      return;
+    }
+    const tint = (c: number, ms: number) => {
+      const ev = this.scene.time.addEvent({ delay: 100, repeat: Math.floor(ms / 100), callback: () => {
+        if (!m.active || m.getData('dead') || m.getData('phase') !== 1) return ev.remove();
+        if (ev.repeatCount % 2) m.setTint(c);
+        else this.restoreTint(m);
+      } });
+    };
+    if (Math.random() < 0.5) {
+      // 화염 숨결: 0.9초 준비(주황 깜빡임) 뒤 1.2초 동안 바닥 가까이로 불길이 쏟아진다
+      m.setData({ wbState: 'breath', wbUntil: now + 900 + 1200 });
+      m.setTexture('skeleton-windup');
+      tint(0xffa040, 900);
+      this.scene.time.delayedCall(900, () => {
+        if (!m.active || m.getData('phase') !== 1) return;
+        m.setTexture('skeleton-strike');
+        const mouthY = groundY - 55;
+        const ev = this.scene.time.addEvent({ delay: 70, repeat: 16, callback: () => {
+          if (!m.active || m.getData('phase') !== 1) return ev.remove();
+          this.fireball(left + 30, mouthY + Phaser.Math.Between(-14, 14));
+        } });
+      });
+    } else {
+      // 앞발 내려찍기: 벽 앞 넓은 범위가 0.9초 동안 붉게 표시된 뒤 내려찍는다
+      m.setData({ wbState: 'slam', wbUntil: now + 900 + 400 });
+      m.setTexture('skeleton-windup');
+      tint(0xff6060, 900);
+      const x0 = left - 380;
+      const x1 = left + 40;
+      const zone = this.scene.add.rectangle(x0, groundY - 70, x1 - x0, 70, 0xff3030, 0.25).setOrigin(0, 0).setDepth(3);
+      this.scene.tweens.add({ targets: zone, alpha: { from: 0.15, to: 0.45 }, yoyo: true, repeat: 3, duration: 110 });
+      this.scene.time.delayedCall(900, () => {
+        zone.destroy();
+        if (!m.active || m.getData('phase') !== 1) return;
+        m.setTexture('skeleton-strike');
+        this.scene.cameras.main.shake(220, 0.012);
+        const dust = this.scene.add.rectangle(x0, groundY - 30, x1 - x0, 30, 0xd8c8a8, 0.8).setOrigin(0, 0).setDepth(6);
+        this.scene.tweens.add({ targets: dust, alpha: 0, scaleY: 2.5, duration: 350, onComplete: () => dust.destroy() });
+        const p = this.player.sprite.body;
+        if (p.right > x0 && p.left < x1 && p.bottom > groundY - 90 && this.player.hurt(m.x)) this.onPlayerHurt();
+      });
+    }
+  }
+
+  /** 용의 불길 하나: 왼쪽으로 낮게 날아가며 닿으면 다친다. */
+  private fireball(x: number, y: number) {
+    const scene = this.scene;
+    const f = scene.add.circle(x, y, Phaser.Math.Between(14, 20), Phaser.Utils.Array.GetRandom([0xff7a2a, 0xffb040, 0xff5020]), 0.95).setDepth(6).setBlendMode(Phaser.BlendModes.ADD);
+    const born = scene.time.now;
+    const step = (_t: number, delta: number) => {
+      if (!f.active) return scene.events.off('update', step);
+      f.x -= (620 * delta) / 1000;
+      f.setScale(1 + (scene.time.now - born) / 1400);
+      const p = this.player.sprite.body;
+      if (Phaser.Geom.Intersects.CircleToRectangle(new Phaser.Geom.Circle(f.x, f.y, f.radius * f.scaleX * 0.7), new Phaser.Geom.Rectangle(p.x, p.y, p.width, p.height))) {
+        if (this.player.hurt(f.x + 40)) this.onPlayerHurt();
+      }
+      if (scene.time.now - born > 2200) {
+        f.destroy();
+        scene.events.off('update', step);
+      }
+    };
+    scene.events.on('update', step);
+    scene.events.once('shutdown', () => scene.events.off('update', step));
+  }
+
+  /** 반피: 용이 빛에 휩싸여 작은 용기사로 변하고, 이제 맵을 돌아다니며 싸운다. */
+  private transformBoss(m: Monster) {
+    const wall = m.getData('wall') as NonNullable<BossOptions['wall']>;
+    const base = m.getData('kind') as Kind;
+    m.setData({ phase: 2, transforming: true, baseTint: wall.phase2Tint });
+    const scene = this.scene;
+    scene.cameras.main.flash(500, 255, 240, 200);
+    scene.cameras.main.shake(300, 0.012);
+    const ring = scene.add.circle(m.x, m.y, 60, 0xffffff, 0.8).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: ring, scale: 7, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+    this.floatText(m.x, m.getBounds().top - 20, wall.phase2Name, '#ffb08a');
+    m.setTint(0xffffff);
+    const groundY = m.getData('groundY') as number;
+    scene.tweens.add({
+      targets: m,
+      scale: wall.phase2Scale,
+      duration: 600,
+      ease: 'Quad.easeIn',
+      onUpdate: () => (m.y = groundY - m.displayHeight / 2),
+      onComplete: () => {
+        if (!m.active) return;
+        const t = tempoScale(this.level);
+        const kind: Kind = { ...base, name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
+        m.setData({ kind, transforming: false, state: 'chase', nextAttack: scene.time.now + 600 });
+        m.body.setAllowGravity(true).setImmovable(false);
+        m.setTint(wall.phase2Tint);
+        m.play(kind.walkAnim);
+        this.onBossPhase?.(wall.phase2Name);
+      },
+    });
   }
 
   /** 분노: 노란 테두리를 두르고, 기사 쪽으로 끊기지 않는 한 방을 반드시 휘두른다. */
@@ -481,6 +613,11 @@ export class Monsters {
       }
       const kind = m.getData('kind') as Kind;
       const state = m.getData('state') as State;
+      if (m.getData('phase') === 1) {
+        this.updateWallBoss(m, now);
+        continue;
+      }
+      if (m.getData('transforming')) continue;
       const outline = m.getData('outline') as Phaser.GameObjects.Image | undefined;
       if (outline) outline.setTexture(m.texture.key).setPosition(m.x, m.y).setFlipX(m.flipX).setAngle(m.angle).setOrigin(m.originX, m.originY);
       const dx = knight.x - m.x;

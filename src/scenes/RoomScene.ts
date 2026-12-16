@@ -38,6 +38,7 @@ export class RoomScene extends Phaser.Scene {
   private exitOpen = false;
   private lockText?: Phaser.GameObjects.Text;
   private exitX = 0;
+  private exitDoorImg?: Phaser.GameObjects.Image;
   private exitPrompt!: Phaser.GameObjects.Container;
 
   private nearExit() {
@@ -80,6 +81,8 @@ export class RoomScene extends Phaser.Scene {
     // 나가는 문(오른쪽): 상점은 천막 휘장, 나머지는 돌문
     const exitDoor = this.add.image(width - 110, FLOOR_TOP, this.kind === 'shop' ? 'tent-flap' : 'door').setOrigin(0.5, 1).setScale(6).setDepth(-3);
     this.exitX = exitDoor.x;
+    // 보스방 문은 용이 벽을 가리고 있으니 보스를 쓰러뜨린 뒤에 나타난다
+    if (this.kind === 'boss') this.exitDoorImg = exitDoor.setVisible(false);
     this.exitPrompt = createKeyPrompt(this, '나가기', this.kind !== 'boss' && isChapterEnd(this.level) ? `${bossLabel(this.level)}로` : '다음 스테이지로');
 
     this.player = new Player(this, 120, FLOOR_TOP - 60);
@@ -88,6 +91,7 @@ export class RoomScene extends Phaser.Scene {
     this.essence = new EssenceDrops(this, this.ground, this.player);
     this.monsters = new Monsters(this, this.ground, this.player, this.essence, this.level, () => this.checkDeath(), this.mob);
     this.monsters.onBossKilled = (m) => this.defeatBoss(m);
+    this.monsters.onBossPhase = (name) => this.bossName?.setText(name);
     // 문 앞에서 H를 눌러야 나간다
     this.input.keyboard!.on('keydown-H', () => {
       if (this.nearExit()) this.tryLeave();
@@ -238,15 +242,15 @@ export class RoomScene extends Phaser.Scene {
     const range: [number, number] = [80, this.width - 80];
     let boss: Boss;
     if (this.kind === 'boss') {
-      // 단락 보스: 아직 정해지지 않은 자리. 임시로 거대한 보랏빛 해골 기사를 세워 둔다.
-      // 크기가 커서 바닥에 묻히지 않게 조금 위에서 떨어뜨린다
-      boss = this.monsters.spawnBoss(1, x, FLOOR_TOP - 160, ...range, {
-        name: `${bossLabel(this.level)} (임시)`,
-        scale: 5,
-        hp: Math.round(80 * stageScale(this.level)),
-        tint: 0xb98cff,
-        stunMs: 200,
-        speedMul: 1.2 * tempoScale(this.level),
+      // 단락 보스(임시 그림): 1페이즈는 오른쪽 벽에 붙은 거대한 용, 반피가 되면 작은 용기사로 변해 돌아다닌다
+      boss = this.monsters.spawnBoss(1, this.width - 230, FLOOR_TOP, ...range, {
+        name: '거대한 용 (임시)',
+        scale: 8,
+        hp: Math.round(400 * stageScale(this.level)),
+        tint: 0x9b5fd0,
+        stunMs: 150,
+        speedMul: 1.5 * tempoScale(this.level),
+        wall: { phase2Name: '용기사 (임시)', phase2Scale: 3.2, phase2Tint: 0xff7a5a },
       });
     } else if (this.kind === 'sword') {
       // 검 방: 녹슨 갑옷의 해골 기사
@@ -328,6 +332,10 @@ export class RoomScene extends Phaser.Scene {
     boss.anims.stop();
     this.bossBar?.clear();
     this.bossName?.destroy();
+    if (this.exitDoorImg) {
+      this.exitDoorImg.setVisible(true).setAlpha(0);
+      this.tweens.add({ targets: this.exitDoorImg, alpha: 1, duration: 600 });
+    }
     this.tweens.add({ targets: boss, alpha: 0, angle: 90, y: boss.y + 30, duration: 600, onComplete: () => boss.destroy() });
     this.burstCoins(boss.x, boss.y - 40, 8);
     this.cameras.main.shake(200, 0.01);
@@ -454,6 +462,7 @@ export class RoomScene extends Phaser.Scene {
       bar.clear();
       bar.fillStyle(0x000000, 0.6).fillRect(boss.x - w / 2 - 2, top - 2, w + 4, 12);
       bar.fillStyle(0xd2412f).fillRect(boss.x - w / 2, top, (w * Math.max(0, boss.getData('hp'))) / boss.getData('maxHp'), 8);
+      this.bossName?.setPosition(boss.x, top - 24);
     }
   }
 }
