@@ -48,7 +48,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // 단락 보스 2페이즈 용기사(52x49, 오른쪽 보기)
+    // 단락 보스 2페이즈 용기사(53x50, 오른쪽 보기)
     this.load.image('dknight-a', dknightA);
     this.load.image('dknight-b', dknightB);
     this.load.image('bee-a', beeA);

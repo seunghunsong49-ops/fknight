@@ -552,7 +552,7 @@ export class Monsters {
           scene.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: d, onComplete: () => ring.destroy() });
         }
         const t = tempoScale(this.level);
-        const kind: Kind = { ...base, walkAnim: 'dknight-walk', stand: 'dknight-a', windup: 'dknight-a', strike: 'dknight-b', body: [24, 40, 14, 8], name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
+        const kind: Kind = { ...base, walkAnim: 'dknight-walk', stand: 'dknight-a', windup: 'dknight-a', strike: 'dknight-b', body: [26, 40, 14, 9], name: wall.phase2Name, scale: wall.phase2Scale, speed: 120 * t, chaseSpeed: 230 * t, windupMs: 420 / t, cooldownMs: 750 / t, recoverMs: 250, lunge: 380, stunMs: 150 };
         m.setScale(wall.phase2Scale);
         m.play(kind.walkAnim);
         const [w, h, ox, oy] = kind.body;
